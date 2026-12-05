@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SwingMate — FIFO Companion</title>
-  <meta name="theme-color" content="#0b1019">
+  <meta name="theme-color" id="meta-theme-color" content="#0d0e11">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SwingMate">
+  <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjQ1IiBmaWxsPSIjMTc2NWRiIi8+PHBhdGggZD0iTTMyIDE0MCA4MCA1MmwzMSA0OSAxOC0yOSAzNCA2OEgzMloiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+">
-  <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjQ1IiBmaWxsPSIjMTc2NWRiIi8+PHBhdGggZD0iTTMyIDE0MCA4MCA1MmwzMSA0OSAxOC0yOSAzNCA2OEgzMloiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -750,7 +752,7 @@
         display: none;
       }
       main {
-        padding: 1.15rem 1rem 5.5rem;
+        padding: calc(1.15rem + env(safe-area-inset-top)) 1rem calc(6.8rem + env(safe-area-inset-bottom));
       }
       .grid-2, .grid-3 {
         grid-template-columns: 1fr;
@@ -783,6 +785,166 @@
         color: var(--accent);
       }
     }
+
+    /* Themes */
+    :root, [data-theme="pilbara"] {
+      color-scheme: dark;
+      --bg: #0d0e11;
+      --bg-glow: #38250b;
+      --surface: rgba(24, 26, 32, 0.88);
+      --surface-solid: #16181e;
+      --surface-2: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(245, 158, 11, 0.42);
+      --text: #f5f5f4;
+      --muted: #a8a29e;
+      --dim: #78716c;
+      --accent: #fbbf24;
+      --accent-strong: #f59e0b;
+      --accent-deep: #b45309;
+      --accent-text: #140c02;
+      --focus: #fbbf24;
+    }
+
+    [data-theme="midnight"] {
+      color-scheme: dark;
+      --bg: #0b1019;
+      --bg-glow: #1b3352;
+      --surface: rgba(23, 33, 47, 0.82);
+      --surface-solid: #121b28;
+      --surface-2: rgba(255, 255, 255, 0.035);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(120, 184, 255, 0.35);
+      --text: #edf4ff;
+      --muted: #9fb2ca;
+      --dim: #7387a1;
+      --accent: #78b8ff;
+      --accent-strong: #288cff;
+      --accent-deep: #165ad8;
+      --accent-text: #061324;
+      --focus: #65bfff;
+    }
+
+    [data-theme="oled"] {
+      color-scheme: dark;
+      --bg: #000000;
+      --bg-glow: #111827;
+      --surface: rgba(14, 14, 17, 0.96);
+      --surface-solid: #0a0a0c;
+      --surface-2: rgba(255, 255, 255, 0.045);
+      --border: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(52, 211, 153, 0.45);
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #34d399;
+      --accent-strong: #10b981;
+      --accent-deep: #047857;
+      --accent-text: #021a12;
+      --focus: #34d399;
+    }
+
+    [data-theme="daylight"] {
+      color-scheme: light;
+      --bg: #f4f5f7;
+      --bg-glow: #fde68a;
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --surface-2: rgba(15, 23, 42, 0.04);
+      --border: rgba(15, 23, 42, 0.11);
+      --border-strong: rgba(217, 119, 6, 0.45);
+      --text: #111827;
+      --muted: #4b5563;
+      --dim: #6b7280;
+      --accent: #d97706;
+      --accent-strong: #b45309;
+      --accent-deep: #92400e;
+      --accent-text: #ffffff;
+      --green: #15803d;
+      --green-bg: rgba(22, 163, 74, 0.12);
+      --green-border: rgba(22, 163, 74, 0.3);
+      --amber: #b45309;
+      --red: #dc2626;
+      --focus: #d97706;
+    }
+
+    [data-theme="daylight"] .panel {
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    [data-theme="daylight"] .hero-card {
+      background: linear-gradient(135deg, #fffbeb, #ffffff);
+      border-color: rgba(217, 119, 6, 0.28);
+    }
+    [data-theme="daylight"] aside,
+    [data-theme="daylight"] .mobile-nav {
+      background: rgba(255, 255, 255, 0.94);
+    }
+    [data-theme="daylight"] input[type="text"],
+    [data-theme="daylight"] input[type="number"],
+    [data-theme="daylight"] input[type="date"],
+    [data-theme="daylight"] input[type="time"],
+    [data-theme="daylight"] select,
+    [data-theme="daylight"] textarea,
+    [data-theme="daylight"] .flight-card {
+      background: #f9fafb;
+    }
+    [data-theme="daylight"] .modal {
+      background: #ffffff;
+    }
+    [data-theme="daylight"] .toast {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    .panel {
+      background: var(--surface);
+    }
+    .hero-card {
+      background: linear-gradient(135deg, var(--surface), var(--surface-solid));
+      border-color: var(--border-strong);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      color: var(--accent-text);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    }
+    .nav-btn.active {
+      background: var(--surface-2);
+      color: var(--accent);
+      border-color: var(--border-strong);
+    }
+    .brandmark {
+      background: linear-gradient(140deg, var(--accent-strong), var(--accent-deep));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .theme-card {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.75rem 0.85rem;
+      border-radius: 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      text-align: left;
+    }
+    .theme-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .theme-swatch {
+      width: 1.8rem;
+      height: 1.8rem;
+      border-radius: 0.55rem;
+      border: 1px solid rgba(255,255,255,0.2);
+      flex-shrink: 0;
+    }
+
   </style>
 </head>
 <body>
@@ -910,6 +1072,7 @@
       function getDefaultState() {
         return {
           tab: "Today",
+          theme: "pilbara",
           roster: {
             label: "2/1",
             onDays: 14,
@@ -995,6 +1158,7 @@
           var def = getDefaultState();
           return {
             tab: parsed.tab || def.tab,
+            theme: parsed.theme || def.theme,
             roster: Object.assign({}, def.roster, parsed.roster || {}),
             pay: Object.assign({}, def.pay, parsed.pay || {}),
             flights: Array.isArray(parsed.flights) ? parsed.flights : def.flights,
@@ -1669,8 +1833,35 @@
         );
       }
 
+      function applyTheme() {
+        var th = state.theme || "pilbara";
+        document.documentElement.setAttribute("data-theme", th);
+        var colors = { pilbara: "#0d0e11", midnight: "#0b1019", oled: "#000000", daylight: "#f4f5f7" };
+        var m = document.getElementById("meta-theme-color");
+        if (m) m.setAttribute("content", colors[th] || "#0d0e11");
+      }
+
       function renderSettings() {
+        var themes = [
+          { id: "pilbara", name: "Pilbara Amber", desc: "Obsidian & hi-vis gold", swatch: "linear-gradient(135deg,#181a20 55%,#f59e0b 55%)" },
+          { id: "oled", name: "Stealth OLED", desc: "Pure black & emerald", swatch: "linear-gradient(135deg,#000000 55%,#10b981 55%)" },
+          { id: "midnight", name: "Midnight Blue", desc: "Classic navy & sky", swatch: "linear-gradient(135deg,#0b1019 55%,#288cff 55%)" },
+          { id: "daylight", name: "Daylight", desc: "High-contrast light", swatch: "linear-gradient(135deg,#f4f5f7 55%,#d97706 55%)" }
+        ];
         return (
+          '<section class="panel">' +
+            '<div class="sec-head"><h2>Appearance &amp; theme</h2></div>' +
+            '<div class="theme-grid">' +
+              themes.map(function (t) {
+                var act = (state.theme || "pilbara") === t.id;
+                return '<button type="button" class="theme-card' + (act ? " active" : "") + '" data-set-theme="' + t.id + '">' +
+                  '<span class="theme-swatch" style="background:' + t.swatch + '"></span>' +
+                  '<span><strong style="display:block;font-size:0.88rem;">' + t.name + '</strong><span style="font-size:0.75rem;color:var(--dim);">' + t.desc + '</span></span>' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+          '</section>' +
+
           '<section class="panel">' +
             '<div class="sec-head"><h2>Site &amp; airport defaults</h2></div>' +
             '<div class="grid-3">' +
@@ -1693,6 +1884,7 @@
       }
 
       function render() {
+        applyTheme();
         renderNav();
         var tObj = TABS.find(function (t) { return t.name === state.tab; }) || TABS[0];
         document.getElementById("page-eyebrow").textContent = tObj.eyebrow;
@@ -1715,6 +1907,15 @@
 
       /* Event Delegation */
       document.addEventListener("click", function (e) {
+        var thBtn = e.target.closest("[data-set-theme]");
+        if (thBtn) {
+          state.theme = thBtn.getAttribute("data-set-theme");
+          saveState();
+          render();
+          showToast("Theme updated");
+          return;
+        }
+
         var tabBtn = e.target.closest("[data-tab]");
         if (tabBtn) {
           state.tab = tabBtn.getAttribute("data-tab");
