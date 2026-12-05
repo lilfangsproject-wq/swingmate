@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SwingMate — FIFO Companion</title>
+  <meta name="theme-color" content="#0b1019">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SwingMate">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjQ1IiBmaWxsPSIjMTc2NWRiIi8+PHBhdGggZD0iTTMyIDE0MCA4MCA1MmwzMSA0OSAxOC0yOSAzNCA2OEgzMloiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+">
+  <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjQ1IiBmaWxsPSIjMTc2NWRiIi8+PHBhdGggZD0iTTMyIDE0MCA4MCA1MmwzMSA0OSAxOC0yOSAzNCA2OEgzMloiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1019;
+      --bg-glow: #1b3352;
+      --surface: rgba(23, 33, 47, 0.82);
+      --surface-solid: #121b28;
+      --surface-2: rgba(255, 255, 255, 0.035);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(120, 184, 255, 0.3);
+      --text: #edf4ff;
+      --muted: #9fb2ca;
+      --dim: #7387a1;
+      --accent: #78b8ff;
+      --accent-strong: #288cff;
+      --accent-deep: #165ad8;
+      --accent-text: #061324;
+      --green: #4ade80;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --green-border: rgba(34, 197, 94, 0.3);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.13);
+      --amber-border: rgba(251, 191, 36, 0.3);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.13);
+      --red-border: rgba(248, 113, 113, 0.3);
+      --focus: #65bfff;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(at 55% -12%, var(--bg-glow) 0%, transparent 50%), var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* App Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      max-width: 1240px;
+      min-height: 100vh;
+      margin: 0 auto;
+    }
+
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 1.75rem 1rem;
+      border-right: 1px solid var(--border);
+      background: rgba(11, 16, 25, 0.68);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0 0.5rem;
+    }
+
+    .brandmark {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 0.75rem;
+      background: linear-gradient(140deg, var(--accent-strong), var(--accent-deep));
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 26px rgba(34, 121, 255, 0.3);
+      flex-shrink: 0;
+    }
+
+    .logo-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+
+    .logo-sub {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--dim);
+      margin-top: 0.2rem;
+    }
+
+    nav.side-nav {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 0.85rem;
+      color: var(--muted);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      text-align: left;
+      border: 1px solid transparent;
+    }
+
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: rgba(40, 140, 255, 0.16);
+      color: var(--accent);
+      border-color: rgba(120, 184, 255, 0.26);
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 0.75rem;
+      border-radius: 0.9rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .sidebar-foot strong {
+      color: var(--text);
+      font-size: 0.8125rem;
+    }
+
+    /* Main Content */
+    main {
+      padding: 1.75rem 2rem 3rem;
+      max-width: 920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .eyebrow {
+      font-size: 0.7rem;
+      font-weight: 750;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.3rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.55rem, 3vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.42rem 0.8rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 0.48rem;
+      height: 0.48rem;
+      border-radius: 999px;
+      background: var(--green);
+    }
+
+    .dot.site { background: var(--accent); }
+
+    /* Cards & Panels */
+    .stack { display: grid; gap: 1rem; }
+
+    .panel {
+      background: linear-gradient(135deg, rgba(27, 38, 53, 0.82), rgba(16, 25, 38, 0.92));
+      border: 1px solid var(--border);
+      border-radius: 1.25rem;
+      padding: 1.35rem;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    /* Hero Swing Card */
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(30, 52, 82, 0.72), rgba(15, 24, 38, 0.94));
+      border-color: rgba(120, 184, 255, 0.22);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .hero-num {
+      font-size: clamp(2.4rem, 5vw, 3.25rem);
+      font-weight: 850;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin: 0.25rem 0 0.35rem;
+    }
+
+    .hero-num span {
+      font-size: 1.15rem;
+      font-weight: 650;
+      color: var(--muted);
+      letter-spacing: -0.01em;
+    }
+
+    .hero-sub {
+      color: var(--muted);
+      font-size: 0.9375rem;
+      margin: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+
+    .badge.site {
+      background: rgba(40, 140, 255, 0.16);
+      border-color: rgba(120, 184, 255, 0.3);
+      color: var(--accent);
+    }
+
+    .badge.rr {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+
+    .badge.warn {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+
+    .segments {
+      display: flex;
+      gap: 4px;
+      margin-top: 1.15rem;
+    }
+
+    .seg-bar {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .seg-bar.done.site { background: var(--accent-strong); }
+    .seg-bar.done.rr { background: var(--green); }
+    .seg-bar.today {
+      background: #fff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+    }
+
+    .seg-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--dim);
+      margin-top: 0.45rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.62rem 1rem;
+      border-radius: 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #84c0ff, var(--accent-strong));
+      color: var(--accent-text);
+      box-shadow: 0 6px 20px rgba(40, 140, 255, 0.24);
+    }
+
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .btn-ghost {
+      color: var(--accent);
+      padding: 0.45rem 0.7rem;
+      border-radius: 0.6rem;
+    }
+
+    .btn-ghost:hover { background: rgba(120, 184, 255, 0.1); }
+
+    .btn-danger {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+    }
+
+    .btn-sm {
+      padding: 0.42rem 0.75rem;
+      font-size: 0.8rem;
+      border-radius: 0.6rem;
+    }
+
+    /* Stat tiles */
+    .stat-tile {
+      padding: 1rem;
+      border-radius: 1rem;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.055);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--dim);
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .stat-val {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .stat-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    /* Forms */
+    .field {
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .field label, .field-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.62rem 0.8rem;
+      border-radius: 0.7rem;
+      border: 1px solid var(--border);
+      background: rgba(8, 13, 22, 0.75);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 5.5rem;
+    }
+
+    /* Preset pills */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .preset-chip {
+      padding: 0.48rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.82rem;
+      font-weight: 650;
+      color: var(--muted);
+    }
+
+    .preset-chip.active {
+      background: rgba(40, 140, 255, 0.18);
+      border-color: var(--border-strong);
+      color: var(--accent);
+    }
+
+    /* Calendar */
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.35rem;
+    }
+
+    .cal-dow {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--dim);
+      padding-bottom: 0.35rem;
+    }
+
+    .cal-day {
+      min-height: 3.3rem;
+      padding: 0.35rem;
+      border-radius: 0.7rem;
+      border: 1px solid rgba(255, 255, 255, 0.045);
+      background: rgba(255, 255, 255, 0.015);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      text-align: left;
+      font-size: 0.8rem;
+      position: relative;
+    }
+
+    .cal-day.empty {
+      background: transparent;
+      border-color: transparent;
+      pointer-events: none;
+    }
+
+    .cal-day.site {
+      background: rgba(40, 140, 255, 0.13);
+      border-color: rgba(120, 184, 255, 0.22);
+    }
+
+    .cal-day.rr {
+      background: rgba(34, 197, 94, 0.09);
+      border-color: rgba(34, 197, 94, 0.18);
+    }
+
+    .cal-day.today {
+      border-color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+    }
+
+    .cal-day.selected {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .cal-day-num {
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    .cal-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+
+    .cal-flight-dot {
+      position: absolute;
+      top: 0.38rem;
+      right: 0.38rem;
+      width: 0.42rem;
+      height: 0.42rem;
+      border-radius: 999px;
+      background: var(--amber);
+    }
+
+    /* Flight Card */
+    .flight-card {
+      padding: 1rem 1.1rem;
+      border-radius: 1rem;
+      background: rgba(9, 14, 22, 0.72);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .flight-route {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .airport-code {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .airport-sub {
+      font-size: 0.75rem;
+      color: var(--dim);
+    }
+
+    .route-track {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--accent);
+    }
+
+    .route-track::before, .route-track::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(120, 184, 255, 0.15), rgba(120, 184, 255, 0.6), rgba(120, 184, 255, 0.15));
+    }
+
+    /* Checklist & List Rows */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.72rem 0.9rem;
+      border-radius: 0.85rem;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.055);
+    }
+
+    .check-label {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex: 1;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+
+    .check-label input[type="checkbox"] {
+      width: 1.1rem;
+      height: 1.1rem;
+      accent-color: var(--accent-strong);
+      cursor: pointer;
+    }
+
+    .done-text {
+      text-decoration: line-through;
+      color: var(--dim);
+    }
+
+    /* Progress bar */
+    .prog-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .prog-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-strong), var(--green));
+      transition: width 0.25s ease;
+    }
+
+    /* Section Header */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+      flex-wrap: wrap;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.75);
+      backdrop-filter: blur(6px);
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      z-index: 80;
+    }
+
+    .modal-backdrop[hidden] { display: none; }
+
+    .modal {
+      width: 100%;
+      max-width: 32rem;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #111a28;
+      border: 1px solid var(--border-strong);
+      border-radius: 1.25rem;
+      padding: 1.35rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 5rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(1rem);
+      padding: 0.6rem 1rem;
+      border-radius: 999px;
+      background: #172538;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 90;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Mobile Bottom Nav */
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 820px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        display: none;
+      }
+      main {
+        padding: 1.15rem 1rem 5.5rem;
+      }
+      .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .mobile-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        background: rgba(11, 16, 25, 0.94);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-top: 1px solid var(--border);
+        padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+        z-index: 60;
+      }
+      .m-nav-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem;
+        padding: 0.4rem 0.2rem;
+        font-size: 0.66rem;
+        font-weight: 650;
+        color: var(--dim);
+      }
+      .m-nav-btn.active {
+        color: var(--accent);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="logo">
+        <div class="brandmark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 192 192" fill="none">
+            <path d="M32 140 80 52l31 49 18-29 34 68H32Z" stroke="#fff" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="logo-title">SwingMate</div>
+          <div class="logo-sub">FIFO COMPANION</div>
+        </div>
+      </div>
+
+      <nav class="side-nav" id="side-nav" aria-label="Main navigation"></nav>
+
+      <div class="sidebar-foot">
+        <strong id="sidebar-roster-label">2/1 Roster · 14 on / 7 off</strong>
+        <span>Saved automatically on this device</span>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <div class="eyebrow" id="page-eyebrow">YOUR SWING AT A GLANCE</div>
+          <h1 id="page-title">Today</h1>
+        </div>
+        <div class="status-pill" id="top-status-pill">
+          <span class="dot" id="top-status-dot"></span>
+          <span id="top-status-text">On R&amp;R</span>
+        </div>
+      </header>
+
+      <div id="view-root" class="stack"></div>
+    </main>
+  </div>
+
+  <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation"></nav>
+
+  <!-- iPhone Shortcut Modal -->
+  <div id="shortcut-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="sc-title">
+    <div class="modal stack">
+      <div class="sec-head" style="margin-bottom:0">
+        <div>
+          <div class="eyebrow">IPHONE SHORTCUT</div>
+          <h2 id="sc-title">Share flights straight from iPhone</h2>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="close-sc-modal">Close</button>
+      </div>
+      <p style="margin:0;color:var(--muted);font-size:0.9rem;">
+        Install the free Apple Shortcut once, then tap <strong>Share → Send to SwingMate</strong> in Qantas or your booking email.
+      </p>
+      <a class="btn btn-primary" download="Send to SwingMate.shortcut" href="data:application/octet-stream;base64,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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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">
+        Download Send to SwingMate (.shortcut)
+      </a>
+      <ol style="margin:0;padding-left:1.2rem;color:var(--muted);font-size:0.86rem;display:grid;gap:0.45rem;">
+        <li>Open the downloaded file in Safari and tap <strong>Add Shortcut</strong>.</li>
+        <li>In Qantas or your booking email, tap <strong>Share</strong> and choose <strong>Send to SwingMate</strong>.</li>
+        <li>If Qantas only shares a tracking link, select the flight text in your booking email and share that instead.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "swingmate_v2_state";
+
+      function todayISO() {
+        var d = new Date();
+        return toISODate(d);
+      }
+
+      function toISODate(d) {
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, "0");
+        var day = String(d.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + day;
+      }
+
+      function parseISO(str) {
+        var p = (str || "").split("-");
+        if (p.length !== 3) return new Date();
+        return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      }
+
+      function addDaysISO(iso, days) {
+        var d = parseISO(iso);
+        d.setDate(d.getDate() + days);
+        return toISODate(d);
+      }
+
+      function fmtDateNice(iso) {
+        if (!iso) return "—";
+        var d = parseISO(iso);
+        return d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+      }
+
+      function fmtMoney(n) {
+        var num = Number(n) || 0;
+        return "$" + num.toLocaleString("en-AU", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      }
+
+      function esc(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function uid() {
+        return Math.random().toString(36).slice(2, 9);
+      }
+
+      var defaultStart = addDaysISO(todayISO(), -4);
+
+      function getDefaultState() {
+        return {
+          tab: "Today",
+          roster: {
+            label: "2/1",
+            onDays: 14,
+            offDays: 7,
+            startDate: defaultStart,
+            siteName: "Pilbara Site",
+            homeAirport: "PER",
+            siteAirport: "KTA",
+            campName: "Karratha Village",
+            roomNumber: "B-214",
+            shuttleTime: "05:15"
+          },
+          pay: {
+            mode: "hourly",
+            flatDayRate: 850,
+            hourlyRate: 62,
+            regularHoursPerDay: 8,
+            overtimeHoursPerDay: 4,
+            overtimeMultiplier: 1.5,
+            dailyAllowance: 65,
+            nightUplift: 0,
+            superRate: 12,
+            estimateTax: true,
+            savingsTarget: 25000,
+            amountSaved: 11400
+          },
+          flights: [
+            {
+              id: "f1",
+              direction: "out",
+              airline: "Qantas",
+              number: "QF1863",
+              origin: "KTA",
+              destination: "PER",
+              departureDate: addDaysISO(defaultStart, 13),
+              departureTime: "17:40",
+              arrivalDate: addDaysISO(defaultStart, 13),
+              arrivalTime: "19:45",
+              notes: "Terminal 4 · Window seat"
+            },
+            {
+              id: "f2",
+              direction: "in",
+              airline: "Qantas",
+              number: "QF1862",
+              origin: "PER",
+              destination: "KTA",
+              departureDate: addDaysISO(defaultStart, 21),
+              departureTime: "06:15",
+              arrivalDate: addDaysISO(defaultStart, 21),
+              arrivalTime: "08:25",
+              notes: "Check-in closes 05:30"
+            }
+          ],
+          expenses: [
+            { id: "e1", title: "Airport parking (T4)", category: "Travel", amount: 115, date: defaultStart },
+            { id: "e2", title: "Steel-cap boots", category: "Gear & PPE", amount: 210, date: addDaysISO(defaultStart, 2) }
+          ],
+          checklist: [
+            { id: "c1", text: "Pack swipe card, site ID & high-vis", cat: "Before Fly-In", done: true },
+            { id: "c2", text: "Check Qantas boarding pass & T4 departure", cat: "Before Fly-In", done: true },
+            { id: "c3", text: "Book car service / WOF before next swing", cat: "R&R Admin", done: false },
+            { id: "c4", text: "Catch up with mates / family dinner", cat: "Time Off", done: false },
+            { id: "c5", text: "Prep crib & wash work gear 2 days before fly-in", cat: "R&R Admin", done: false }
+          ],
+          ui: {
+            calYear: new Date().getFullYear(),
+            calMonth: new Date().getMonth(),
+            selectedDay: todayISO(),
+            flightMode: "list",
+            pasteText: "",
+            checklistFilter: "all",
+            editCamp: false
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return getDefaultState();
+          var parsed = JSON.parse(raw);
+          var def = getDefaultState();
+          return {
+            tab: parsed.tab || def.tab,
+            roster: Object.assign({}, def.roster, parsed.roster || {}),
+            pay: Object.assign({}, def.pay, parsed.pay || {}),
+            flights: Array.isArray(parsed.flights) ? parsed.flights : def.flights,
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : def.expenses,
+            checklist: Array.isArray(parsed.checklist) ? parsed.checklist : def.checklist,
+            ui: Object.assign({}, def.ui, parsed.ui || {})
+          };
+        } catch (_) {
+          return getDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      var state = loadState();
+
+      function showToast(msg) {
+        var t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(function () {
+          t.classList.remove("show");
+        }, 2400);
+      }
+
+      /* Roster Math */
+      function getDayInfo(iso) {
+        var on = Math.max(1, Number(state.roster.onDays) || 14);
+        var off = Math.max(1, Number(state.roster.offDays) || 7);
+        var cycle = on + off;
+        var start = parseISO(state.roster.startDate);
+        var target = parseISO(iso);
+        var diff = Math.round((target - start) / 86400000);
+        var mod = ((diff % cycle) + cycle) % cycle;
+        var isOnSite = mod < on;
+        return {
+          isOnSite: isOnSite,
+          cycleIndex: mod,
+          dayInPhase: isOnSite ? mod + 1 : (mod - on) + 1,
+          phaseLength: isOnSite ? on : off,
+          daysLeftInPhase: isOnSite ? (on - mod) : (cycle - mod),
+          nextTransitionISO: addDaysISO(iso, isOnSite ? (on - mod) : (cycle - mod))
+        };
+      }
+
+      /* Pay Math */
+      function calcPay() {
+        var p = state.pay;
+        var on = Math.max(1, Number(state.roster.onDays) || 14);
+        var off = Math.max(1, Number(state.roster.offDays) || 7);
+        var cycle = on + off;
+        var rate = Math.max(0, Number(p.hourlyRate) || 0);
+        var reg = Math.max(0, Number(p.regularHoursPerDay) || 0);
+        var ot = Math.max(0, Number(p.overtimeHoursPerDay) || 0);
+        var mult = Math.max(1, Number(p.overtimeMultiplier) || 1.5);
+        var allow = Math.max(0, Number(p.dailyAllowance) || 0);
+        var night = Math.max(0, Number(p.nightUplift) || 0);
+        var flat = Math.max(0, Number(p.flatDayRate) || 0);
+
+        var baseDaily = p.mode === "flat" ? flat : ((reg * rate) + (ot * rate * mult));
+        var dailyGross = baseDaily + allow + night;
+        var swingGross = dailyGross * on;
+        var swingsPerYear = 365 / cycle;
+        var annualGross = swingGross * swingsPerYear;
+        var superPct = Math.max(0, Number(p.superRate) || 12) / 100;
+        var annualSuper = (baseDaily * on * swingsPerYear) * superPct;
+
+        // Rough AU resident tax bracket estimate for quick human-friendly take-home guide
+        var annualTax = 0;
+        if (annualGross > 190000) annualTax = 51638 + (annualGross - 190000) * 0.45;
+        else if (annualGross > 135000) annualTax = 31288 + (annualGross - 135000) * 0.37;
+        else if (annualGross > 45000) annualTax = 4288 + (annualGross - 45000) * 0.30;
+        else if (annualGross > 18200) annualTax = (annualGross - 18200) * 0.16;
+        annualTax += annualGross * 0.02; // Medicare levy 2%
+
+        var annualNet = Math.max(0, annualGross - annualTax);
+        var swingNet = swingsPerYear > 0 ? annualNet / swingsPerYear : 0;
+
+        return {
+          dailyGross: dailyGross,
+          swingGross: swingGross,
+          swingNet: swingNet,
+          annualGross: annualGross,
+          annualNet: annualNet,
+          annualSuper: annualSuper
+        };
+      }
+
+      function minusMinutes(hhmm, mins) {
+        var parts = (hhmm || "").split(":");
+        if (parts.length !== 2) return "";
+        var total = Number(parts[0]) * 60 + Number(parts[1]) - mins;
+        if (total < 0) total += 1440;
+        return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+      }
+
+      function getUpcomingSwings(count) {
+        var on = Math.max(1, Number(state.roster.onDays) || 14);
+        var off = Math.max(1, Number(state.roster.offDays) || 7);
+        var cycle = on + off;
+        var today = todayISO();
+        var info = getDayInfo(today);
+        var curStart = addDaysISO(today, -info.cycleIndex);
+        var list = [];
+        for (var i = 0; i < count; i++) {
+          var sStart = addDaysISO(curStart, i * cycle);
+          var sEnd = addDaysISO(sStart, on - 1);
+          var rrStart = addDaysISO(sStart, on);
+          var rrEnd = addDaysISO(sStart, cycle - 1);
+          list.push({ start: sStart, end: sEnd, rrStart: rrStart, rrEnd: rrEnd });
+        }
+        return list;
+      }
+
+      function copyToClipboard(text, msg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { showToast(msg); }, function () { fallbackCopyText(text, msg); });
+        } else {
+          fallbackCopyText(text, msg);
+        }
+      }
+
+      function fallbackCopyText(text, msg) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast(msg); } catch (_) { showToast("Copy failed"); }
+        document.body.removeChild(ta);
+      }
+
+      function buildICS() {
+        var lines = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//SwingMate//FIFO Companion//EN",
+          "CALSCALE:GREGORIAN"
+        ];
+        var swings = getUpcomingSwings(9);
+        swings.forEach(function (sw, idx) {
+          var s1 = sw.start.replace(/-/g, "");
+          var s2 = addDaysISO(sw.end, 1).replace(/-/g, "");
+          lines.push("BEGIN:VEVENT");
+          lines.push("UID:swing-" + idx + "-" + s1 + "@swingmate");
+          lines.push("DTSTART;VALUE=DATE:" + s1);
+          lines.push("DTEND;VALUE=DATE:" + s2);
+          lines.push("SUMMARY:On Site (" + state.roster.siteName + ")");
+          lines.push("END:VEVENT");
+
+          var r1 = sw.rrStart.replace(/-/g, "");
+          var r2 = addDaysISO(sw.rrEnd, 1).replace(/-/g, "");
+          lines.push("BEGIN:VEVENT");
+          lines.push("UID:rr-" + idx + "-" + r1 + "@swingmate");
+          lines.push("DTSTART;VALUE=DATE:" + r1);
+          lines.push("DTEND;VALUE=DATE:" + r2);
+          lines.push("SUMMARY:R&R (Home)");
+          lines.push("END:VEVENT");
+        });
+        state.flights.forEach(function (f) {
+          var d1 = f.departureDate.replace(/-/g, "");
+          var t1 = (f.departureTime || "06:00").replace(":", "") + "00";
+          var d2 = (f.arrivalDate || f.departureDate).replace(/-/g, "");
+          var t2 = (f.arrivalTime || "08:00").replace(":", "") + "00";
+          lines.push("BEGIN:VEVENT");
+          lines.push("UID:flight-" + f.id + "@swingmate");
+          lines.push("DTSTART:" + d1 + "T" + t1);
+          lines.push("DTEND:" + d2 + "T" + t2);
+          lines.push("SUMMARY:Flight " + f.number + " (" + f.origin + " to " + f.destination + ")");
+          lines.push("END:VEVENT");
+        });
+        lines.push("END:VCALENDAR");
+        return lines.join("\r\n");
+      }
+
+      /* Smart Flight Text Parser */
+      function parseFlightText(text) {
+        var clean = (text || "").trim();
+        if (!clean) return null;
+
+        var flightMatch = clean.match(/\b(QF|VA|JQ|ZL|QQ|TL|XR)\s?(\d{2,4})\b/i);
+        var number = flightMatch ? (flightMatch[1].toUpperCase() + flightMatch[2]) : "";
+        var airlineMap = { QF: "Qantas", VA: "Virgin Australia", JQ: "Jetstar", ZL: "Rex", QQ: "Alliance", TL: "Airnorth", XR: "Maroomba" };
+        var airline = flightMatch ? (airlineMap[flightMatch[1].toUpperCase()] || "FIFO Flight") : "FIFO Flight";
+
+        // Airport codes like PER -> KTA, PER - KTA, (PER) to (KTA)
+        var routeMatch = clean.match(/\b([A-Z]{3})\s*(?:->|→|-|to)\s*([A-Z]{3})\b/);
+        var origin = routeMatch ? routeMatch[1] : "";
+        var dest = routeMatch ? routeMatch[2] : "";
+
+        if (!origin || !dest) {
+          var codes = clean.match(/\b(PER|KTA|PHE|ZNE|PBO|BME|KGI|LEA|GTE|KNX|ADL|BNE|SYD|MEL|DRW|TSV|MKY|ROK|ISA)\b/g) || [];
+          if (codes.length >= 2) {
+            origin = origin || codes[0];
+            dest = dest || codes[1];
+          }
+        }
+
+        // Times HH:MM
+        var times = clean.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g) || [];
+        var depTime = times[0] ? times[0].padStart(5, "0") : "06:00";
+        var arrTime = times[1] ? times[1].padStart(5, "0") : "08:15";
+
+        // Date
+        var depDate = todayISO();
+        var isoMatch = clean.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+        if (isoMatch) {
+          depDate = isoMatch[1];
+        } else {
+          var dmy = clean.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+(20\d{2}))?\b/i);
+          if (dmy) {
+            var months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+            var yr = dmy[3] ? Number(dmy[3]) : new Date().getFullYear();
+            var dt = new Date(yr, months[dmy[2].toLowerCase().slice(0, 3)], Number(dmy[1]));
+            depDate = toISODate(dt);
+          }
+        }
+
+        var dir = dest && dest === state.roster.homeAirport ? "out" : "in";
+
+        return {
+          id: uid(),
+          direction: dir,
+          airline: airline,
+          number: number || "CHARTER",
+          origin: origin || state.roster.homeAirport || "PER",
+          destination: dest || state.roster.siteAirport || "KTA",
+          departureDate: depDate,
+          departureTime: depTime,
+          arrivalDate: depDate,
+          arrivalTime: arrTime,
+          notes: "Imported from booking text"
+        };
+      }
+
+      /* Navigation Definitions */
+      var TABS = [
+        {
+          name: "Today",
+          eyebrow: "YOUR SWING AT A GLANCE",
+          title: "Today",
+          icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>'
+        },
+        {
+          name: "Roster",
+          eyebrow: "SWINGS & CALENDAR",
+          title: "Roster",
+          icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>'
+        },
+        {
+          name: "Flights",
+          eyebrow: "FLY IN & FLY HOME",
+          title: "Flights",
+          icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>'
+        },
+        {
+          name: "Money",
+          eyebrow: "PAY, SAVINGS & EXPENSES",
+          title: "Money",
+          icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>'
+        },
+        {
+          name: "R&R",
+          eyebrow: "TIME OFF & PREP",
+          title: "R&R Checklist",
+          icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
+        },
+        {
+          name: "Settings",
+          eyebrow: "APP & BACKUP",
+          title: "Settings",
+          icon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>'
+        }
+      ];
+
+      function renderNav() {
+        var side = document.getElementById("side-nav");
+        var mob = document.getElementById("mobile-nav");
+        side.innerHTML = TABS.map(function (t) {
+          return '<button type="button" class="nav-btn' + (state.tab === t.name ? " active" : "") + '" data-tab="' + t.name + '">' + t.icon + '<span>' + t.name + '</span></button>';
+        }).join("");
+        mob.innerHTML = TABS.map(function (t) {
+          return '<button type="button" class="m-nav-btn' + (state.tab === t.name ? " active" : "") + '" data-tab="' + t.name + '">' + t.icon + '<span>' + t.name + '</span></button>';
+        }).join("");
+
+        document.getElementById("sidebar-roster-label").textContent =
+          state.roster.label + " Roster · " + state.roster.onDays + " on / " + state.roster.offDays + " off";
+      }
+
+      function renderToday() {
+        var today = todayISO();
+        var info = getDayInfo(today);
+        var pay = calcPay();
+
+        var segs = "";
+        for (var i = 1; i <= info.phaseLength; i++) {
+          var cls = "seg-bar";
+          if (i < info.dayInPhase) cls += " done " + (info.isOnSite ? "site" : "rr");
+          else if (i === info.dayInPhase) cls += " today";
+          segs += '<span class="' + cls + '"></span>';
+        }
+
+        var upcoming = state.flights
+          .slice()
+          .sort(function (a, b) { return a.departureDate.localeCompare(b.departureDate); })
+          .filter(function (f) { return f.departureDate >= today; });
+        var nextFlight = upcoming[0];
+
+        var doneCount = state.checklist.filter(function (c) { return c.done; }).length;
+        var totalCheck = state.checklist.length;
+        var totalExp = state.expenses.reduce(function (acc, e) { return acc + (Number(e.amount) || 0); }, 0);
+
+        return (
+          '<section class="panel hero-card">' +
+            '<div class="hero-top">' +
+              '<div>' +
+                '<div class="eyebrow">' + (info.isOnSite ? "ON SITE · " + esc(state.roster.siteName) : "ON R&R · HOME TIME") + '</div>' +
+                '<div class="hero-num">' + info.daysLeftInPhase + ' <span>' + (info.daysLeftInPhase === 1 ? "day" : "days") + '</span></div>' +
+                '<p class="hero-sub">' + (info.isOnSite ? "Until R&amp;R starts (" + fmtDateNice(info.nextTransitionISO) + ")" : "Until next fly-in (" + fmtDateNice(info.nextTransitionISO) + ")") + '</p>' +
+              '</div>' +
+              '<span class="badge ' + (info.isOnSite ? "site" : "rr") + '">Day ' + info.dayInPhase + ' of ' + info.phaseLength + '</span>' +
+            '</div>' +
+            '<div class="segments" aria-label="Swing progress">' + segs + '</div>' +
+            '<div class="seg-labels"><span>Day 1</span><span>' + esc(state.roster.label) + ' Roster</span><span>Day ' + info.phaseLength + '</span></div>' +
+          '</section>' +
+
+          '<div class="grid-2">' +
+            '<section class="panel">' +
+              '<div class="sec-head">' +
+                '<h2>Next flight</h2>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-goto="Flights">Manage</button>' +
+              '</div>' +
+              (nextFlight ? (
+                '<div class="flight-card">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+                    '<span class="badge ' + (nextFlight.direction === "out" ? "rr" : "site") + '">' + (nextFlight.direction === "out" ? "Fly home" : "Fly in") + '</span>' +
+                    '<span style="font-size:0.82rem;color:var(--muted);font-weight:650;">' + esc(nextFlight.number) + ' · ' + esc(nextFlight.airline) + '</span>' +
+                  '</div>' +
+                  '<div class="flight-route">' +
+                    '<div><div class="airport-code">' + esc(nextFlight.origin) + '</div><div class="airport-sub">' + fmtDateNice(nextFlight.departureDate) + ' · ' + esc(nextFlight.departureTime) + '</div></div>' +
+                    '<div class="route-track" aria-hidden="true">✈</div>' +
+                    '<div style="text-align:right"><div class="airport-code">' + esc(nextFlight.destination) + '</div><div class="airport-sub">Arr ' + esc(nextFlight.arrivalTime) + '</div></div>' +
+                  '</div>' +
+                  '<div style="font-size:0.78rem;color:var(--amber);padding-top:0.45rem;border-top:1px solid var(--border);">Bag drop closes ~' + esc(minusMinutes(nextFlight.departureTime, 45)) + ' (45m prior)</div>' +
+                '</div>'
+              ) : (
+                '<p style="color:var(--muted);font-size:0.9rem;margin:0 0 0.75rem;">No upcoming flights saved yet.</p>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-goto="Flights">Add a flight</button>'
+              )) +
+            '</section>' +
+
+            '<section class="panel">' +
+              '<div class="sec-head">' +
+                '<h2>Quick snapshot</h2>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-goto="Money">Open Money</button>' +
+              '</div>' +
+              '<div class="grid-2">' +
+                '<div class="stat-tile">' +
+                  '<div class="stat-label">' + (state.pay.estimateTax ? "Est. take-home / swing" : "Est. gross / swing") + '</div>' +
+                  '<div class="stat-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div>' +
+                  '<div class="stat-sub">' + fmtMoney(pay.annualGross) + ' / yr gross</div>' +
+                '</div>' +
+                '<div class="stat-tile">' +
+                  '<div class="stat-label">R&amp;R checklist</div>' +
+                  '<div class="stat-val">' + doneCount + ' / ' + totalCheck + '</div>' +
+                  '<div class="stat-sub">Expenses: ' + fmtMoney(totalExp) + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</section>' +
+          '</div>' +
+
+          '<section class="panel">' +
+            '<div class="sec-head">' +
+              '<h2>Camp &amp; shuttle info</h2>' +
+              '<button type="button" class="btn btn-ghost btn-sm" id="toggle-edit-camp">' + (state.ui.editCamp ? "Done" : "Edit") + '</button>' +
+            '</div>' +
+            (state.ui.editCamp ? (
+              '<div class="grid-3">' +
+                '<div class="field"><label for="camp-name">Camp / Village</label><input id="camp-name" type="text" value="' + esc(state.roster.campName) + '"></div>' +
+                '<div class="field"><label for="camp-room">Room #</label><input id="camp-room" type="text" value="' + esc(state.roster.roomNumber) + '"></div>' +
+                '<div class="field"><label for="camp-shuttle">Bus / Shuttle</label><input id="camp-shuttle" type="time" value="' + esc(state.roster.shuttleTime) + '"></div>' +
+              '</div>'
+            ) : (
+              '<div class="grid-3">' +
+                '<div class="stat-tile"><div class="stat-label">Village / Camp</div><div style="font-weight:700;">' + esc(state.roster.campName || "—") + '</div></div>' +
+                '<div class="stat-tile"><div class="stat-label">Room</div><div style="font-weight:700;">' + esc(state.roster.roomNumber || "—") + '</div></div>' +
+                '<div class="stat-tile"><div class="stat-label">Bus / Shuttle</div><div style="font-weight:700;">' + esc(state.roster.shuttleTime || "—") + '</div></div>' +
+              '</div>'
+            )) +
+          '</section>' +
+
+          '<section class="panel">' +
+            '<div class="sec-head" style="margin-bottom:0.65rem"><h2>Quick actions</h2></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:0.6rem;">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-quick-flight="1">+ Paste flight booking</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="open-sc-from-today">iPhone Share Shortcut</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-goto="R&R">R&amp;R Checklist</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-goto="Roster">View Calendar</button>' +
+            '</div>' +
+          '</section>'
+        );
+      }
+
+      function renderRoster() {
+        var presets = [
+          { label: "2/1", on: 14, off: 7 },
+          { label: "8/6", on: 8, off: 6 },
+          { label: "2/2", on: 14, off: 14 },
+          { label: "4/2", on: 28, off: 14 },
+          { label: "7/7", on: 7, off: 7 }
+        ];
+
+        var yr = state.ui.calYear;
+        var mo = state.ui.calMonth;
+        var first = new Date(yr, mo, 1);
+        var monthName = first.toLocaleDateString("en-AU", { month: "long", year: "numeric" });
+        var startDow = (first.getDay() + 6) % 7; // Monday = 0
+        var daysInMonth = new Date(yr, mo + 1, 0).getDate();
+        var today = todayISO();
+
+        var flightDates = {};
+        state.flights.forEach(function (f) { flightDates[f.departureDate] = f; });
+
+        var cells = "";
+        ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(function (d) {
+          cells += '<div class="cal-dow">' + d + '</div>';
+        });
+        for (var b = 0; b < startDow; b++) cells += '<div class="cal-day empty"></div>';
+        for (var day = 1; day <= daysInMonth; day++) {
+          var iso = toISODate(new Date(yr, mo, day));
+          var info = getDayInfo(iso);
+          var cls = "cal-day " + (info.isOnSite ? "site" : "rr");
+          if (iso === today) cls += " today";
+          if (iso === state.ui.selectedDay) cls += " selected";
+          var hasFlight = flightDates[iso];
+          cells += '<button type="button" class="' + cls + '" data-cal-day="' + iso + '">' +
+            '<span class="cal-day-num">' + day + '</span>' +
+            '<span class="cal-tag">' + (info.isOnSite ? "D" + info.dayInPhase : "R&amp;R") + '</span>' +
+            (hasFlight ? '<span class="cal-flight-dot" title="Flight scheduled"></span>' : '') +
+          '</button>';
+        }
+
+        var selInfo = getDayInfo(state.ui.selectedDay);
+        var selFlight = flightDates[state.ui.selectedDay];
+
+        return (
+          '<section class="panel">' +
+            '<div class="sec-head"><h2>Roster pattern</h2><span class="badge site">' + esc(state.roster.onDays) + ' on / ' + esc(state.roster.offDays) + ' off</span></div>' +
+            '<div class="preset-row" style="margin-bottom:1rem;">' +
+              presets.map(function (pr) {
+                var active = Number(state.roster.onDays) === pr.on && Number(state.roster.offDays) === pr.off;
+                return '<button type="button" class="preset-chip' + (active ? " active" : "") + '" data-preset-on="' + pr.on + '" data-preset-off="' + pr.off + '" data-preset-label="' + pr.label + '">' + pr.label + '</button>';
+              }).join("") +
+            '</div>' +
+            '<div class="grid-3">' +
+              '<div class="field"><label for="r-on">Work days</label><input id="r-on" type="number" min="1" max="90" value="' + esc(state.roster.onDays) + '"></div>' +
+              '<div class="field"><label for="r-off">R&amp;R days</label><input id="r-off" type="number" min="1" max="90" value="' + esc(state.roster.offDays) + '"></div>' +
+              '<div class="field"><label for="r-start">Swing start date</label><input id="r-start" type="date" value="' + esc(state.roster.startDate) + '"></div>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="panel">' +
+            '<div class="cal-head">' +
+              '<h2>' + esc(monthName) + '</h2>' +
+              '<div style="display:flex;gap:0.4rem;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="cal-prev">← Prev</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="cal-today">Today</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="cal-next">Next →</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="cal-grid">' + cells + '</div>' +
+            '<div style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">' +
+              '<div style="font-size:0.88rem;"><strong>' + fmtDateNice(state.ui.selectedDay) + '</strong> · ' +
+                (selInfo.isOnSite ? ('On Site (Day ' + selInfo.dayInPhase + ' of ' + selInfo.phaseLength + ')') : ('R&amp;R (Day ' + selInfo.dayInPhase + ' of ' + selInfo.phaseLength + ')')) +
+                (selFlight ? ' · ✈ ' + esc(selFlight.number) + ' (' + esc(selFlight.origin) + '→' + esc(selFlight.destination) + ')' : '') +
+              '</div>' +
+              '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings-btn">Copy next 3 swings</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="export-ics-btn">Export Calendar (.ics)</button>' +
+              '</div>' +
+            '</div>' +
+          '</section>'
+        );
+      }
+
+      function renderFlights() {
+        var sorted = state.flights.slice().sort(function (a, b) { return a.departureDate.localeCompare(b.departureDate); });
+
+        return (
+          '<section class="panel">' +
+            '<div class="sec-head">' +
+              '<h2>Import or add a flight</h2>' +
+              '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="open-sc-modal">iPhone Shortcut</button>' +
+                '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload .eml<input id="eml-upload" type="file" accept=".eml,message/rfc822" hidden></label>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="field" style="margin-bottom:0.75rem;">' +
+              '<label for="flight-paste">Paste Qantas, Virgin, or charter booking text</label>' +
+              '<textarea id="flight-paste" placeholder="Example: Qantas QF1862 PER to KTA 15 Dec 06:15 - 08:25">' + esc(state.ui.pasteText) + '</textarea>' +
+            '</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem;">' +
+              '<button type="button" class="btn btn-primary btn-sm" id="parse-flight-btn">Extract &amp; add flight</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="sample-flight-btn">Try sample Qantas email</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" id="toggle-manual-flight">' + (state.ui.flightMode === "manual" ? "Hide manual form" : "Enter manually") + '</button>' +
+            '</div>' +
+
+            (state.ui.flightMode === "manual" ? (
+              '<form id="manual-flight-form" class="grid-3" style="padding-top:0.9rem;border-top:1px solid var(--border);">' +
+                '<div class="field"><label for="mf-dir">Direction</label><select id="mf-dir"><option value="in">Fly in to site</option><option value="out">Fly home</option></select></div>' +
+                '<div class="field"><label for="mf-num">Flight #</label><input id="mf-num" type="text" placeholder="QF1862" required></div>' +
+                '<div class="field"><label for="mf-air">Airline</label><input id="mf-air" type="text" value="Qantas"></div>' +
+                '<div class="field"><label for="mf-orig">From (IATA)</label><input id="mf-orig" type="text" maxlength="4" value="' + esc(state.roster.homeAirport) + '" required></div>' +
+                '<div class="field"><label for="mf-dest">To (IATA)</label><input id="mf-dest" type="text" maxlength="4" value="' + esc(state.roster.siteAirport) + '" required></div>' +
+                '<div class="field"><label for="mf-date">Date</label><input id="mf-date" type="date" value="' + todayISO() + '" required></div>' +
+                '<div class="field"><label for="mf-dep">Departs</label><input id="mf-dep" type="time" value="06:15" required></div>' +
+                '<div class="field"><label for="mf-arr">Arrives</label><input id="mf-arr" type="time" value="08:25" required></div>' +
+                '<div class="field" style="align-self:end;"><button type="submit" class="btn btn-primary">Save flight</button></div>' +
+              '</form>'
+            ) : '') +
+          '</section>' +
+
+          '<section class="panel">' +
+            '<div class="sec-head"><h2>Saved flights (' + sorted.length + ')</h2></div>' +
+            (sorted.length === 0 ? (
+              '<p style="color:var(--muted);margin:0;">No flights saved yet. Paste a booking above or install the iPhone Shortcut.</p>'
+            ) : (
+              '<div class="stack">' +
+                sorted.map(function (f) {
+                  return '<div class="flight-card">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+                      '<div style="display:flex;align-items:center;gap:0.5rem;">' +
+                        '<span class="badge ' + (f.direction === "out" ? "rr" : "site") + '">' + (f.direction === "out" ? "Fly home" : "Fly in") + '</span>' +
+                        '<strong>' + esc(f.number) + '</strong>' +
+                        '<span style="color:var(--muted);font-size:0.84rem;">' + esc(f.airline) + '</span>' +
+                      '</div>' +
+                      '<button type="button" class="btn btn-danger btn-sm" data-del-flight="' + esc(f.id) + '">Remove</button>' +
+                    '</div>' +
+                    '<div class="flight-route">' +
+                      '<div><div class="airport-code">' + esc(f.origin) + '</div><div class="airport-sub">' + fmtDateNice(f.departureDate) + ' · ' + esc(f.departureTime) + '</div></div>' +
+                      '<div class="route-track" aria-hidden="true">✈</div>' +
+                      '<div style="text-align:right"><div class="airport-code">' + esc(f.destination) + '</div><div class="airport-sub">Arr ' + esc(f.arrivalTime) + '</div></div>' +
+                    '</div>' +
+                    (f.notes ? '<div style="font-size:0.78rem;color:var(--dim);">' + esc(f.notes) + '</div>' : '') +
+                  '</div>';
+                }).join("") +
+              '</div>'
+            )) +
+          '</section>'
+        );
+      }
+
+      function renderMoney() {
+        var pay = calcPay();
+        var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
+        var totalExp = state.expenses.reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
+
+        return (
+          '<section class="panel">' +
+            '<div class="sec-head">' +
+              '<h2>Swing pay estimator</h2>' +
+              '<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+                '<div class="preset-row">' +
+                  '<button type="button" class="preset-chip' + (state.pay.mode !== "flat" ? " active" : "") + '" data-pay-mode="hourly">Hourly + OT</button>' +
+                  '<button type="button" class="preset-chip' + (state.pay.mode === "flat" ? " active" : "") + '" data-pay-mode="flat">Flat day rate</button>' +
+                '</div>' +
+                '<label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.82rem;color:var(--muted);cursor:pointer;">' +
+                  '<input type="checkbox" id="pay-tax-toggle"' + (state.pay.estimateTax ? " checked" : "") + '> Est. AU take-home' +
+                '</label>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid-3" style="margin-bottom:1rem;">' +
+              '<div class="stat-tile"><div class="stat-label">' + (state.pay.estimateTax ? "Est. net / swing" : "Gross / swing") + '</div><div class="stat-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><div class="stat-sub">' + fmtMoney(pay.dailyGross) + ' / day gross</div></div>' +
+              '<div class="stat-tile"><div class="stat-label">Annual gross</div><div class="stat-val">' + fmtMoney(pay.annualGross) + '</div><div class="stat-sub">+ ' + fmtMoney(pay.annualSuper) + ' super (' + esc(state.pay.superRate || 12) + '%)</div></div>' +
+              '<div class="stat-tile"><div class="stat-label">Est. annual take-home</div><div class="stat-val" style="color:var(--green);">' + fmtMoney(pay.annualNet) + '</div><div class="stat-sub">Incl. 2% Medicare levy</div></div>' +
+            '</div>' +
+            '<div class="grid-3">' +
+              (state.pay.mode === "flat" ? (
+                '<div class="field"><label for="p-flat">Flat day rate ($)</label><input id="p-flat" type="number" min="0" step="10" value="' + esc(state.pay.flatDayRate) + '"></div>'
+              ) : (
+                '<div class="field"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" type="number" min="0" step="0.5" value="' + esc(state.pay.hourlyRate) + '"></div>' +
+                '<div class="field"><label for="p-reg">Regular hrs / day</label><input id="p-reg" type="number" min="0" max="24" step="0.5" value="' + esc(state.pay.regularHoursPerDay) + '"></div>' +
+                '<div class="field"><label for="p-ot">Overtime hrs / day</label><input id="p-ot" type="number" min="0" max="24" step="0.5" value="' + esc(state.pay.overtimeHoursPerDay) + '"></div>' +
+                '<div class="field"><label for="p-mult">OT multiplier</label><input id="p-mult" type="number" min="1" max="3" step="0.1" value="' + esc(state.pay.overtimeMultiplier) + '"></div>'
+              )) +
+              '<div class="field"><label for="p-allow">Daily allowance ($)</label><input id="p-allow" type="number" min="0" step="5" value="' + esc(state.pay.dailyAllowance) + '"></div>' +
+              '<div class="field"><label for="p-night">Night-shift uplift ($/day)</label><input id="p-night" type="number" min="0" step="5" value="' + esc(state.pay.nightUplift || 0) + '"></div>' +
+              '<div class="field"><label for="p-super">Superannuation (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="' + esc(state.pay.superRate || 12) + '"></div>' +
+            '</div>' +
+          '</section>' +
+
+          '<div class="grid-2">' +
+            '<section class="panel">' +
+              '<div class="sec-head"><h2>Savings goal</h2><span class="badge rr">' + pct + '%</span></div>' +
+              '<div style="font-size:1.35rem;font-weight:800;margin-bottom:0.4rem;">' + fmtMoney(state.pay.amountSaved) + ' <span style="font-size:0.9rem;color:var(--muted);font-weight:500;">of ' + fmtMoney(state.pay.savingsTarget) + '</span></div>' +
+              '<div class="prog-track" style="margin-bottom:0.9rem;"><div class="prog-fill" style="width:' + pct + '%"></div></div>' +
+              '<div class="grid-2" style="margin-bottom:0.85rem;">' +
+                '<div class="field"><label for="p-saved">Saved ($)</label><input id="p-saved" type="number" min="0" step="100" value="' + esc(state.pay.amountSaved) + '"></div>' +
+                '<div class="field"><label for="p-target">Target ($)</label><input id="p-target" type="number" min="0" step="500" value="' + esc(state.pay.savingsTarget) + '"></div>' +
+              '</div>' +
+              '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-add-save="500">+ $500</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-add-save="1000">+ $1,000</button>' +
+              '</div>' +
+            '</section>' +
+
+            '<section class="panel">' +
+              '<div class="sec-head"><h2>Expenses (' + fmtMoney(totalExp) + ')</h2></div>' +
+              '<form id="exp-form" style="display:grid;grid-template-columns:1.2fr 0.8fr auto;gap:0.5rem;margin-bottom:0.85rem;">' +
+                '<input id="exp-title" type="text" placeholder="Item (e.g. Fuel, PPE)" required>' +
+                '<input id="exp-amt" type="number" min="1" step="1" placeholder="$" required>' +
+                '<button type="submit" class="btn btn-primary btn-sm">Add</button>' +
+              '</form>' +
+              '<div class="stack" style="gap:0.5rem;">' +
+                (state.expenses.length === 0 ? '<p style="color:var(--muted);margin:0;font-size:0.88rem;">No expenses logged.</p>' : state.expenses.map(function (ex) {
+                  return '<div class="list-row">' +
+                    '<div><strong style="font-size:0.9rem;">' + esc(ex.title) + '</strong><div style="font-size:0.75rem;color:var(--dim);">' + esc(ex.category) + ' · ' + fmtDateNice(ex.date) + '</div></div>' +
+                    '<div style="display:flex;align-items:center;gap:0.6rem;"><strong>' + fmtMoney(ex.amount) + '</strong><button type="button" class="btn btn-danger btn-sm" data-del-exp="' + esc(ex.id) + '">×</button></div>' +
+                  '</div>';
+                }).join("")) +
+              '</div>' +
+            '</section>' +
+          '</div>'
+        );
+      }
+
+      function renderRR() {
+        var f = state.ui.checklistFilter || "all";
+        var filtered = state.checklist.filter(function (c) {
+          if (f === "todo") return !c.done;
+          if (f === "done") return c.done;
+          return true;
+        });
+
+        return (
+          '<section class="panel">' +
+            '<div class="sec-head">' +
+              '<h2>R&amp;R &amp; fly-in checklist</h2>' +
+              '<div style="display:flex;gap:0.4rem;flex-wrap:wrap;">' +
+                '<button type="button" class="preset-chip' + (f === "all" ? " active" : "") + '" data-cf="all">All</button>' +
+                '<button type="button" class="preset-chip' + (f === "todo" ? " active" : "") + '" data-cf="todo">To do</button>' +
+                '<button type="button" class="preset-chip' + (f === "done" ? " active" : "") + '" data-cf="done">Done</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="reset-checks">Uncheck all</button>' +
+              '</div>' +
+            '</div>' +
+            '<form id="check-form" style="display:grid;grid-template-columns:1fr auto auto;gap:0.5rem;margin-bottom:1rem;">' +
+              '<input id="check-text" type="text" placeholder="Add an R&amp;R or packing task…" required>' +
+              '<select id="check-cat"><option>Before Fly-In</option><option>R&amp;R Admin</option><option>Time Off</option></select>' +
+              '<button type="submit" class="btn btn-primary btn-sm">Add</button>' +
+            '</form>' +
+            '<div class="stack" style="gap:0.5rem;">' +
+              (filtered.length === 0 ? '<p style="color:var(--muted);margin:0;">Nothing here right now.</p>' : filtered.map(function (c) {
+                return '<div class="list-row">' +
+                  '<label class="check-label">' +
+                    '<input type="checkbox" data-toggle-check="' + esc(c.id) + '"' + (c.done ? " checked" : "") + '>' +
+                    '<span class="' + (c.done ? "done-text" : "") + '">' + esc(c.text) + '</span>' +
+                  '</label>' +
+                  '<span class="badge">' + esc(c.cat) + '</span>' +
+                  '<button type="button" class="btn btn-danger btn-sm" data-del-check="' + esc(c.id) + '">×</button>' +
+                '</div>';
+              }).join("")) +
+            '</div>' +
+          '</section>'
+        );
+      }
+
+      function renderSettings() {
+        return (
+          '<section class="panel">' +
+            '<div class="sec-head"><h2>Site &amp; airport defaults</h2></div>' +
+            '<div class="grid-3">' +
+              '<div class="field"><label for="s-site">Site name</label><input id="s-site" type="text" value="' + esc(state.roster.siteName) + '"></div>' +
+              '<div class="field"><label for="s-home">Home airport (IATA)</label><input id="s-home" type="text" maxlength="4" value="' + esc(state.roster.homeAirport) + '"></div>' +
+              '<div class="field"><label for="s-dest">Site airport (IATA)</label><input id="s-dest" type="text" maxlength="4" value="' + esc(state.roster.siteAirport) + '"></div>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="panel">' +
+            '<div class="sec-head"><h2>Backup &amp; reset</h2></div>' +
+            '<p style="color:var(--muted);font-size:0.9rem;margin:0 0 1rem;">All your roster, flights, pay, and checklist data is saved locally on this device. Export a JSON backup anytime.</p>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:0.6rem;">' +
+              '<button type="button" class="btn btn-primary btn-sm" id="export-json">Export JSON backup</button>' +
+              '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Import JSON<input id="import-json" type="file" accept=".json,application/json" hidden></label>' +
+              '<button type="button" class="btn btn-danger btn-sm" id="reset-all">Reset to defaults</button>' +
+            '</div>' +
+          '</section>'
+        );
+      }
+
+      function render() {
+        renderNav();
+        var tObj = TABS.find(function (t) { return t.name === state.tab; }) || TABS[0];
+        document.getElementById("page-eyebrow").textContent = tObj.eyebrow;
+        document.getElementById("page-title").textContent = tObj.title;
+
+        var info = getDayInfo(todayISO());
+        var dot = document.getElementById("top-status-dot");
+        var stText = document.getElementById("top-status-text");
+        dot.className = "dot " + (info.isOnSite ? "site" : "");
+        stText.textContent = info.isOnSite ? ("On Site · Day " + info.dayInPhase) : ("On R&R · Day " + info.dayInPhase);
+
+        var root = document.getElementById("view-root");
+        if (state.tab === "Today") root.innerHTML = renderToday();
+        else if (state.tab === "Roster") root.innerHTML = renderRoster();
+        else if (state.tab === "Flights") root.innerHTML = renderFlights();
+        else if (state.tab === "Money") root.innerHTML = renderMoney();
+        else if (state.tab === "R&R") root.innerHTML = renderRR();
+        else root.innerHTML = renderSettings();
+      }
+
+      /* Event Delegation */
+      document.addEventListener("click", function (e) {
+        var tabBtn = e.target.closest("[data-tab]");
+        if (tabBtn) {
+          state.tab = tabBtn.getAttribute("data-tab");
+          saveState();
+          render();
+          return;
+        }
+
+        var gotoBtn = e.target.closest("[data-goto]");
+        if (gotoBtn) {
+          state.tab = gotoBtn.getAttribute("data-goto");
+          saveState();
+          render();
+          return;
+        }
+
+        if (e.target.closest("[data-quick-flight]")) {
+          state.tab = "Flights";
+          saveState();
+          render();
+          var ta = document.getElementById("flight-paste");
+          if (ta) ta.focus();
+          return;
+        }
+
+        if (e.target.closest("#open-sc-modal") || e.target.closest("#open-sc-from-today")) {
+          document.getElementById("shortcut-modal").hidden = false;
+          return;
+        }
+
+        if (e.target.closest("#close-sc-modal") || e.target.id === "shortcut-modal") {
+          document.getElementById("shortcut-modal").hidden = true;
+          return;
+        }
+
+        var preset = e.target.closest("[data-preset-on]");
+        if (preset) {
+          state.roster.onDays = Number(preset.getAttribute("data-preset-on"));
+          state.roster.offDays = Number(preset.getAttribute("data-preset-off"));
+          state.roster.label = preset.getAttribute("data-preset-label");
+          saveState();
+          render();
+          showToast("Switched to " + state.roster.label + " roster");
+          return;
+        }
+
+        if (e.target.id === "cal-prev") {
+          state.ui.calMonth--;
+          if (state.ui.calMonth < 0) { state.ui.calMonth = 11; state.ui.calYear--; }
+          render();
+          return;
+        }
+        if (e.target.id === "cal-next") {
+          state.ui.calMonth++;
+          if (state.ui.calMonth > 11) { state.ui.calMonth = 0; state.ui.calYear++; }
+          render();
+          return;
+        }
+        if (e.target.id === "cal-today") {
+          var now = new Date();
+          state.ui.calYear = now.getFullYear();
+          state.ui.calMonth = now.getMonth();
+          state.ui.selectedDay = todayISO();
+          render();
+          return;
+        }
+
+        var calDay = e.target.closest("[data-cal-day]");
+        if (calDay) {
+          state.ui.selectedDay = calDay.getAttribute("data-cal-day");
+          render();
+          return;
+        }
+
+        if (e.target.id === "sample-flight-btn") {
+          state.ui.pasteText = "Qantas QF1862 PER to KTA 18 Dec 06:15 - 08:25";
+          render();
+          return;
+        }
+
+        if (e.target.id === "parse-flight-btn") {
+          var txt = document.getElementById("flight-paste").value;
+          var parsed = parseFlightText(txt);
+          if (!parsed) {
+            showToast("Paste some flight details first");
+            return;
+          }
+          state.flights.push(parsed);
+          state.ui.pasteText = "";
+          saveState();
+          render();
+          showToast("Added " + parsed.number + " (" + parsed.origin + " → " + parsed.destination + ")");
+          return;
+        }
+
+        if (e.target.id === "toggle-manual-flight") {
+          state.ui.flightMode = state.ui.flightMode === "manual" ? "list" : "manual";
+          render();
+          return;
+        }
+
+        var delF = e.target.closest("[data-del-flight]");
+        if (delF) {
+          var fid = delF.getAttribute("data-del-flight");
+          state.flights = state.flights.filter(function (f) { return f.id !== fid; });
+          saveState();
+          render();
+          showToast("Flight removed");
+          return;
+        }
+
+        var addSave = e.target.closest("[data-add-save]");
+        if (addSave) {
+          state.pay.amountSaved = (Number(state.pay.amountSaved) || 0) + Number(addSave.getAttribute("data-add-save"));
+          saveState();
+          render();
+          showToast("Savings updated");
+          return;
+        }
+
+        var delExp = e.target.closest("[data-del-exp]");
+        if (delExp) {
+          var eid = delExp.getAttribute("data-del-exp");
+          state.expenses = state.expenses.filter(function (x) { return x.id !== eid; });
+          saveState();
+          render();
+          return;
+        }
+
+        var cf = e.target.closest("[data-cf]");
+        if (cf) {
+          state.ui.checklistFilter = cf.getAttribute("data-cf");
+          render();
+          return;
+        }
+
+        if (e.target.id === "reset-checks") {
+          state.checklist.forEach(function (c) { c.done = false; });
+          saveState();
+          render();
+          showToast("Checklist reset for next swing");
+          return;
+        }
+
+        var delC = e.target.closest("[data-del-check]");
+        if (delC) {
+          var cid = delC.getAttribute("data-del-check");
+          state.checklist = state.checklist.filter(function (c) { return c.id !== cid; });
+          saveState();
+          render();
+          return;
+        }
+
+        if (e.target.id === "export-json") {
+          var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "swingmate-backup-" + todayISO() + ".json";
+          a.click();
+          showToast("Backup downloaded");
+          return;
+        }
+
+        if (e.target.id === "toggle-edit-camp") {
+          state.ui.editCamp = !state.ui.editCamp;
+          render();
+          return;
+        }
+
+        var pm = e.target.closest("[data-pay-mode]");
+        if (pm) {
+          state.pay.mode = pm.getAttribute("data-pay-mode");
+          saveState();
+          render();
+          return;
+        }
+
+        if (e.target.id === "copy-swings-btn") {
+          var list = getUpcomingSwings(3);
+          var txt = "My next 3 FIFO swings (" + state.roster.label + " — " + state.roster.siteName + "):\n" +
+            list.map(function (sw, idx) {
+              return (idx + 1) + ". Site: " + fmtDateNice(sw.start) + " to " + fmtDateNice(sw.end) + " | R&R: " + fmtDateNice(sw.rrStart) + " to " + fmtDateNice(sw.rrEnd);
+            }).join("\n");
+          copyToClipboard(txt, "Copied next 3 swings");
+          return;
+        }
+
+        if (e.target.id === "export-ics-btn") {
+          var ics = buildICS();
+          var blobIcs = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+          var aIcs = document.createElement("a");
+          aIcs.href = URL.createObjectURL(blobIcs);
+          aIcs.download = "swingmate-roster.ics";
+          aIcs.click();
+          showToast("Calendar (.ics) downloaded");
+          return;
+        }
+
+        if (e.target.id === "reset-all") {
+          state = getDefaultState();
+          saveState();
+          render();
+          showToast("Reset to defaults");
+        }
+      });
+
+      document.addEventListener("input", function (e) {
+        var id = e.target.id;
+        if (id === "r-on") { state.roster.onDays = Math.max(1, Number(e.target.value) || 1); state.roster.label = state.roster.onDays + "/" + state.roster.offDays; saveState(); renderNav(); }
+        else if (id === "r-off") { state.roster.offDays = Math.max(1, Number(e.target.value) || 1); state.roster.label = state.roster.onDays + "/" + state.roster.offDays; saveState(); renderNav(); }
+        else if (id === "r-start") { state.roster.startDate = e.target.value; saveState(); render(); }
+        else if (id === "flight-paste") { state.ui.pasteText = e.target.value; }
+        else if (id === "p-rate") { state.pay.hourlyRate = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-reg") { state.pay.regularHoursPerDay = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-ot") { state.pay.overtimeHoursPerDay = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-mult") { state.pay.overtimeMultiplier = Number(e.target.value) || 1; saveState(); render(); }
+        else if (id === "p-allow") { state.pay.dailyAllowance = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-saved") { state.pay.amountSaved = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-target") { state.pay.savingsTarget = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "s-site") { state.roster.siteName = e.target.value; saveState(); }
+        else if (id === "s-home") { state.roster.homeAirport = e.target.value.toUpperCase(); saveState(); }
+        else if (id === "s-dest") { state.roster.siteAirport = e.target.value.toUpperCase(); saveState(); }
+        else if (id === "p-flat") { state.pay.flatDayRate = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-night") { state.pay.nightUplift = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "p-super") { state.pay.superRate = Number(e.target.value) || 0; saveState(); render(); }
+        else if (id === "camp-name") { state.roster.campName = e.target.value; saveState(); }
+        else if (id === "camp-room") { state.roster.roomNumber = e.target.value; saveState(); }
+        else if (id === "camp-shuttle") { state.roster.shuttleTime = e.target.value; saveState(); }
+      });
+
+      document.addEventListener("change", function (e) {
+        if (e.target.id === "pay-tax-toggle") {
+          state.pay.estimateTax = e.target.checked;
+          saveState();
+          render();
+          return;
+        }
+        var toggleCheck = e.target.getAttribute("data-toggle-check");
+        if (toggleCheck) {
+          var item = state.checklist.find(function (c) { return c.id === toggleCheck; });
+          if (item) item.done = e.target.checked;
+          saveState();
+          render();
+          return;
+        }
+        if (e.target.id === "eml-upload" && e.target.files && e.target.files[0]) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var parsed = parseFlightText(String(reader.result || ""));
+            if (parsed) {
+              state.flights.push(parsed);
+              saveState();
+              render();
+              showToast("Imported " + parsed.number + " from .eml");
+            }
+          };
+          reader.readAsText(e.target.files[0]);
+          e.target.value = "";
+          return;
+        }
+        if (e.target.id === "import-json" && e.target.files && e.target.files[0]) {
+          var r2 = new FileReader();
+          r2.onload = function () {
+            try {
+              var data = JSON.parse(String(r2.result || ""));
+              if (data && data.roster && data.pay) {
+                state = data;
+                saveState();
+                render();
+                showToast("Backup restored");
+              }
+            } catch (_) {
+              showToast("Invalid backup JSON");
+            }
+          };
+          r2.readAsText(e.target.files[0]);
+          e.target.value = "";
+        }
+      });
+
+      document.addEventListener("submit", function (e) {
+        if (e.target.id === "manual-flight-form") {
+          e.preventDefault();
+          state.flights.push({
+            id: uid(),
+            direction: document.getElementById("mf-dir").value,
+            number: document.getElementById("mf-num").value.trim().toUpperCase(),
+            airline: document.getElementById("mf-air").value.trim() || "FIFO Flight",
+            origin: document.getElementById("mf-orig").value.trim().toUpperCase(),
+            destination: document.getElementById("mf-dest").value.trim().toUpperCase(),
+            departureDate: document.getElementById("mf-date").value,
+            departureTime: document.getElementById("mf-dep").value,
+            arrivalDate: document.getElementById("mf-date").value,
+            arrivalTime: document.getElementById("mf-arr").value,
+            notes: ""
+          });
+          state.ui.flightMode = "list";
+          saveState();
+          render();
+          showToast("Flight saved");
+          return;
+        }
+        if (e.target.id === "exp-form") {
+          e.preventDefault();
+          var title = document.getElementById("exp-title").value.trim();
+          var amt = Number(document.getElementById("exp-amt").value) || 0;
+          if (!title || amt <= 0) return;
+          state.expenses.unshift({ id: uid(), title: title, category: "General", amount: amt, date: todayISO() });
+          saveState();
+          render();
+          showToast("Expense added");
+          return;
+        }
+        if (e.target.id === "check-form") {
+          e.preventDefault();
+          var txt = document.getElementById("check-text").value.trim();
+          var cat = document.getElementById("check-cat").value;
+          if (!txt) return;
+          state.checklist.unshift({ id: uid(), text: txt, cat: cat, done: false });
+          saveState();
+          render();
+          showToast("Added to checklist");
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
