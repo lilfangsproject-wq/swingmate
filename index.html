@@ -1080,9 +1080,9 @@
         var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
         var expSum = state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);}, 0);
         return (
-          '<div class="tile span-4"><span class="tile-kicker">'+(state.pay.estimateTax?"EST. NET / SWING":"GROSS / SWING")+'</span><div class="stat-num">'+fmtMoney(state.pay.estimateTax?pay.swingNet:pay.swingGross)+'</div><p class="sub-txt">'+fmtMoney(pay.daily)+' / day</p></div>' +
-          '<div class="tile span-4"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num">'+fmtMoney(pay.yrGross)+'</div><p class="sub-txt">+ '+fmtMoney(pay.yrSuper)+' super</p></div>' +
-          '<div class="tile span-4"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" style="color:var(--green);">'+fmtMoney(pay.yrNet)+'</div><p class="sub-txt">Incl. 2% Medicare</p></div>' +
+          '<div class="tile span-4"><span class="tile-kicker" id="m-swing-lbl">'+(state.pay.estimateTax?"EST. NET / SWING":"GROSS / SWING")+'</span><div class="stat-num" id="m-swing-val">'+fmtMoney(state.pay.estimateTax?pay.swingNet:pay.swingGross)+'</div><p class="sub-txt" id="m-daily-sub">'+fmtMoney(pay.daily)+' / day</p></div>' +
+          '<div class="tile span-4"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">'+fmtMoney(pay.yrGross)+'</div><p class="sub-txt" id="m-yr-super">+ '+fmtMoney(pay.yrSuper)+' super</p></div>' +
+          '<div class="tile span-4"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">'+fmtMoney(pay.yrNet)+'</div><p class="sub-txt">Incl. 2% Medicare</p></div>' +
 
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Pay setup</h2><div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;"><button type="button" class="chip'+(state.pay.mode!=="flat"?" active":"")+'" data-pm="hourly">Hourly + OT</button><button type="button" class="chip'+(state.pay.mode==="flat"?" active":"")+'" data-pm="flat">Flat day</button><label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.35rem;align-items:center;"><input type="checkbox" id="p-tax"'+(state.pay.estimateTax?" checked":"")+'> Est. tax</label></div></div>' +
@@ -1097,9 +1097,9 @@
           '</div>' +
 
           '<div class="tile span-6">' +
-            '<div class="tile-head"><h2>Savings goal</h2><span class="badge rr">'+pct+'%</span></div>' +
-            '<div class="stat-num">'+fmtMoney(state.pay.amountSaved)+' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ '+fmtMoney(state.pay.savingsTarget)+'</span></div>' +
-            '<div class="prog-bg"><div class="prog-fg" style="width:'+pct+'%"></div></div>' +
+            '<div class="tile-head"><h2>Savings goal</h2><span class="badge rr" id="m-sav-pct">'+pct+'%</span></div>' +
+            '<div class="stat-num" id="m-sav-val">'+fmtMoney(state.pay.amountSaved)+' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ '+fmtMoney(state.pay.savingsTarget)+'</span></div>' +
+            '<div class="prog-bg"><div class="prog-fg" id="m-sav-bar" style="width:'+pct+'%"></div></div>' +
             '<div class="grid-2"><div class="field"><label for="p-saved">Saved ($)</label><input id="p-saved" type="number" min="0" value="'+esc(state.pay.amountSaved)+'"></div><div class="field"><label for="p-target">Target ($)</label><input id="p-target" type="number" min="0" value="'+esc(state.pay.savingsTarget)+'"></div></div>' +
           '</div>' +
 
@@ -1185,6 +1185,20 @@
         else if (state.tab === "Money") root.innerHTML = viewMoney();
         else if (state.tab === "R&R") root.innerHTML = viewRR();
         else root.innerHTML = viewSettings();
+      }
+
+      function updateMoneyDOM() {
+        var pay = calcPay();
+        var el = function (id) { return document.getElementById(id); };
+        if (el("m-swing-val")) el("m-swing-val").textContent = fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross);
+        if (el("m-daily-sub")) el("m-daily-sub").textContent = fmtMoney(pay.daily) + " / day";
+        if (el("m-yr-gross")) el("m-yr-gross").textContent = fmtMoney(pay.yrGross);
+        if (el("m-yr-super")) el("m-yr-super").textContent = "+ " + fmtMoney(pay.yrSuper) + " super";
+        if (el("m-yr-net")) el("m-yr-net").textContent = fmtMoney(pay.yrNet);
+        var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
+        if (el("m-sav-pct")) el("m-sav-pct").textContent = pct + "%";
+        if (el("m-sav-val")) el("m-sav-val").innerHTML = fmtMoney(state.pay.amountSaved) + ' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ ' + fmtMoney(state.pay.savingsTarget) + '</span>';
+        if (el("m-sav-bar")) el("m-sav-bar").style.width = pct + "%";
       }
 
       /* Global Delegation */
@@ -1280,16 +1294,16 @@
         if (id==="r-on") { state.roster.onDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
         else if (id==="r-off") { state.roster.offDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
         else if (id==="r-start") { state.roster.startDate=v; state.setupDone=true; save(); render(); }
-        else if (id==="p-flat") { state.pay.flatDayRate=Number(v)||0; save(); render(); }
-        else if (id==="p-rate") { state.pay.hourlyRate=Number(v)||0; save(); render(); }
-        else if (id==="p-reg") { state.pay.regularHoursPerDay=Number(v)||0; save(); render(); }
-        else if (id==="p-ot") { state.pay.overtimeHoursPerDay=Number(v)||0; save(); render(); }
-        else if (id==="p-mult") { state.pay.overtimeMultiplier=Number(v)||1; save(); render(); }
-        else if (id==="p-allow") { state.pay.dailyAllowance=Number(v)||0; save(); render(); }
-        else if (id==="p-night") { state.pay.nightUplift=Number(v)||0; save(); render(); }
-        else if (id==="p-super") { state.pay.superRate=Number(v)||0; save(); render(); }
-        else if (id==="p-saved") { state.pay.amountSaved=Number(v)||0; save(); render(); }
-        else if (id==="p-target") { state.pay.savingsTarget=Number(v)||0; save(); render(); }
+        else if (id==="p-flat") { state.pay.flatDayRate=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-rate") { state.pay.hourlyRate=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-reg") { state.pay.regularHoursPerDay=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-ot") { state.pay.overtimeHoursPerDay=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-mult") { state.pay.overtimeMultiplier=Number(v)||1; save(); updateMoneyDOM(); }
+        else if (id==="p-allow") { state.pay.dailyAllowance=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-night") { state.pay.nightUplift=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-super") { state.pay.superRate=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-saved") { state.pay.amountSaved=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-target") { state.pay.savingsTarget=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="s-site") { state.roster.siteName=v; save(); }
         else if (id==="s-home") { state.roster.homeAirport=v.toUpperCase(); save(); }
         else if (id==="s-dest") { state.roster.siteAirport=v.toUpperCase(); save(); }
