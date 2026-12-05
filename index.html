@@ -754,6 +754,93 @@
         return { daily: daily, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGross, yrNet: yrNet, yrSuper: yrSuper };
       }
 
+      /* Marginal tax rate helper for EOFY deduction estimate */
+      function marginalRate(yrGross) {
+        if (yrGross > 190000) return 0.47;
+        if (yrGross > 135000) return 0.39;
+        if (yrGross > 45000) return 0.32;
+        if (yrGross > 18200) return 0.18;
+        return 0;
+      }
+
+      /* Compute T-80h Seat Drop & T-24h Check-In timestamps */
+      function flightAlerts(f) {
+        var dt = parseISO(f.departureDate);
+        var parts = (f.departureTime || "06:00").split(":");
+        dt.setHours(Number(parts[0]) || 6, Number(parts[1]) || 0, 0, 0);
+        var t80 = new Date(dt.getTime() - 80 * 3600000);
+        var t24 = new Date(dt.getTime() - 24 * 3600000);
+        var fmtDT = function (d) {
+          return d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }) + " · " +
+            String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+        };
+        return { t80: t80, t24: t24, t80Text: fmtDT(t80), t24Text: fmtDT(t24) };
+      }
+
+      function toICSDateTime(d) {
+        return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "T" +
+          String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0") + "00";
+      }
+
+      function buildFlightSniperICS(f) {
+        var al = flightAlerts(f);
+        var pnrTxt = f.pnr ? (" PNR: " + f.pnr) : "";
+        var lines = [
+          "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//SeatSniper//EN",
+          "BEGIN:VEVENT",
+          "UID:t80-" + f.id + "@swingmate",
+          "DTSTART:" + toICSDateTime(al.t80),
+          "DTEND:" + toICSDateTime(new Date(al.t80.getTime() + 15 * 60000)),
+          "SUMMARY:Qantas T-80h Seat Drop — " + f.number + " (" + f.origin + "→" + f.destination + ")",
+          "DESCRIPTION:Forward aisle/window seats open now." + pnrTxt,
+          "BEGIN:VALARM", "TRIGGER:-PT5M", "ACTION:DISPLAY", "DESCRIPTION:T-80h Seat Drop in 5 mins", "END:VALARM",
+          "END:VEVENT",
+          "BEGIN:VEVENT",
+          "UID:t24-" + f.id + "@swingmate",
+          "DTSTART:" + toICSDateTime(al.t24),
+          "DTEND:" + toICSDateTime(new Date(al.t24.getTime() + 15 * 60000)),
+          "SUMMARY:Check-In Opens — " + f.number + " (" + f.origin + "→" + f.destination + ")",
+          "DESCRIPTION:24h online check-in opens now." + pnrTxt,
+          "BEGIN:VALARM", "TRIGGER:-PT5M", "ACTION:DISPLAY", "DESCRIPTION:Flight check-in opens in 5 mins", "END:VALARM",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ];
+        return lines.join("\r\n");
+      }
+
+      /* Parse .ics calendar files from CTM / FCM / Airlines */
+      function parseICSFlights(icsText) {
+        var events = (icsText || "").split("BEGIN:VEVENT").slice(1);
+        var found = [];
+        events.forEach(function (ev) {
+          var sum = (ev.match(/SUMMARY[^:]*:([^\r\n]+)/i) || [])[1] || "";
+          var desc = (ev.match(/DESCRIPTION[^:]*:([^\r\n]+)/i) || [])[1] || "";
+          var dtS = (ev.match(/DTSTART[^:]*:(\d{8})T(\d{4})/i) || []);
+          var dtE = (ev.match(/DTEND[^:]*:(\d{8})T(\d{4})/i) || []);
+          var combo = sum + " " + desc;
+          var parsed = parseFlight(combo);
+          if (parsed && dtS.length >= 3) {
+            parsed.departureDate = dtS[1].slice(0,4) + "-" + dtS[1].slice(4,6) + "-" + dtS[1].slice(6,8);
+            parsed.departureTime = dtS[2].slice(0,2) + ":" + dtS[2].slice(2,4);
+            if (dtE.length >= 3) {
+              parsed.arrivalDate = dtE[1].slice(0,4) + "-" + dtE[1].slice(4,6) + "-" + dtE[1].slice(6,8);
+              parsed.arrivalTime = dtE[2].slice(0,2) + ":" + dtE[2].slice(2,4);
+            }
+            found.push(parsed);
+          }
+        });
+        return found;
+      }
+
+      /* Check if opened via Partner Share Link (#share=on,off,start,site) */
+      function getPartnerShare() {
+        var h = window.location.hash || "";
+        if (!h.startsWith("#share=")) return null;
+        var parts = decodeURIComponent(h.slice(7)).split(",");
+        if (parts.length < 3) return null;
+        return { onDays: Math.max(1, Number(parts[0])||14), offDays: Math.max(1, Number(parts[1])||7), startDate: parts[2], siteName: parts[3] || "Site" };
+      }
+
       function upcomingSwings(count) {
         var on = Math.max(1, Number(state.roster.onDays) || 14);
         var off = Math.max(1, Number(state.roster.offDays) || 7);
@@ -790,8 +877,10 @@
             dt = toISO(new Date(dm[3] ? Number(dm[3]) : new Date().getFullYear(), mo[dm[2].toLowerCase().slice(0,3)], Number(dm[1])));
           }
         }
+        var pnrM = c.match(/(?:ref|pnr|booking|confirmation)[:\s#-]*([A-Z0-9]{6})\b/i);
         return {
           id: uid(),
+          pnr: pnrM ? pnrM[1].toUpperCase() : "",
           direction: dest && dest === state.roster.homeAirport ? "out" : "in",
           airline: fm ? (map[fm[1].toUpperCase()] || "FIFO") : "FIFO",
           number: fm ? (fm[1].toUpperCase() + fm[2]) : "FLIGHT",
@@ -865,6 +954,7 @@
               '<div class="field"><label for="m-fdir">Direction</label><select id="m-fdir"><option value="in">Fly in to site</option><option value="out">Fly home</option></select></div>' +
               '<div class="field"><label for="m-fnum">Flight #</label><input id="m-fnum" type="text" placeholder="QF1862" required></div>' +
             '</div>' +
+            '<div class="field"><label for="m-fpnr">Booking Ref / PNR (optional — for Qantas seat sniper)</label><input id="m-fpnr" type="text" maxlength="8" placeholder="e.g. 6X9K2P"></div>' +
             '<div class="grid-2">' +
               '<div class="field"><label for="m-forig">From</label><input id="m-forig" type="text" maxlength="4" value="' + esc(state.roster.homeAirport || "PER") + '" required></div>' +
               '<div class="field"><label for="m-fdest">To</label><input id="m-fdest" type="text" maxlength="4" value="' + esc(state.roster.siteAirport || "") + '" placeholder="KTA" required></div>' +
@@ -1009,7 +1099,29 @@
               '<button type="button" class="btn btn-secondary btn-sm" id="qa-setup">Edit roster</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-tab="Roster">Export .ics</button>' +
             '</div>' +
-          '</div>'
+          '</div>' +
+          (function () {
+            var sws = upcomingSwings(6);
+            var idx = Math.min(sws.length - 1, Math.max(0, Number(state.ui.leaveIdx) || 1));
+            var chosen = sws[idx];
+            var on = Math.max(1, Number(state.roster.onDays) || 14);
+            var off = Math.max(1, Number(state.roster.offDays) || 7);
+            var totalOff = off + on + off;
+            var startOff = addDays(chosen.start, -off);
+            var endOff = chosen.rrEnd;
+            return '<div class="tile hero span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">LEAVE MAXIMISER</div><h2>Stack 1 swing of leave with R&amp;R</h2></div><span class="badge rr">'+totalOff+' days straight off</span></div>' +
+              '<div class="chips">' + sws.slice(1, 5).map(function (sw, i) {
+                var realIdx = i + 1;
+                return '<button type="button" class="chip'+(idx===realIdx?" active":"")+'" data-leave-idx="'+realIdx+'">Swing '+fmtDate(sw.start)+'</button>';
+              }).join("") + '</div>' +
+              '<div class="grid-3">' +
+                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">Off from → back</span><strong>'+fmtDate(startOff)+' → '+fmtDate(addDays(endOff, 1))+'</strong></div>' +
+                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">Leave used</span><strong>'+on+' work days</strong></div>' +
+                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">Bonus R&amp;R stacked</span><strong style="color:var(--green);">+'+(off*2)+' free days</strong></div>' +
+              '</div>' +
+            '</div>';
+          })()
         );
       }
 
@@ -1050,7 +1162,8 @@
             '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
               '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + (si.onSite ? "On Site (Day "+si.day+")" : "R&amp;R (Day "+si.day+")") + '</span>' +
               '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy next 3 swings</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
                 '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Export .ics</button>' +
               '</div>' +
             '</div>' +
@@ -1062,13 +1175,26 @@
         var sorted = state.flights.slice().sort(function(a,b){return a.departureDate.localeCompare(b.departureDate);});
         return (
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">+ Add flight</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">.eml<input id="eml-in" type="file" accept=".eml,message/rfc822" hidden></label></div></div>' +
+            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">+ Add flight</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">.eml / .ics<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
             (sorted.length === 0 ? (
               '<div class="empty-box"><span>No flights saved yet. Tap <strong>+ Add flight</strong> to paste a Qantas/Virgin email or enter manually.</span></div>'
             ) : sorted.map(function(f){
               return '<div class="row-item" style="flex-direction:column;align-items:stretch;">' +
                 '<div class="tile-head"><div style="display:flex;align-items:center;gap:0.45rem;"><span class="badge '+(f.direction==="out"?"rr":"site")+'">'+(f.direction==="out"?"Fly home":"Fly in")+'</span><strong>'+esc(f.number)+'</strong><span class="sub-txt">'+esc(f.airline)+'</span></div><button type="button" class="btn btn-danger btn-sm" data-del-f="'+esc(f.id)+'">Remove</button></div>' +
                 '<div class="route"><div><div class="iata">'+esc(f.origin)+'</div><div class="sub-txt" style="font-size:0.74rem;">'+fmtDate(f.departureDate)+' · '+esc(f.departureTime)+'</div></div><div class="route-bar">✈</div><div style="text-align:right"><div class="iata">'+esc(f.destination)+'</div><div class="sub-txt" style="font-size:0.74rem;">Arr '+esc(f.arrivalTime)+'</div></div></div>' +
+                (function () {
+                  var al = flightAlerts(f);
+                  return '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.45rem;">' +
+                    '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.74rem;color:var(--muted);">' +
+                      '<span>🎯 T-80h seats: <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
+                      '<span>✅ T-24h check-in: <strong>'+esc(al.t24Text)+'</strong></span>' +
+                    '</div>' +
+                    '<div style="display:flex;gap:0.4rem;flex-wrap:wrap;">' +
+                      '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">+ T-80h / T-24h Alerts (.ics)</button>' +
+                      '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Copy '+esc(f.pnr)+' & Open Qantas' : 'Open Qantas Manage')+'</button>' +
+                    '</div>' +
+                  '</div>';
+                })() +
               '</div>';
             }).join("")) +
           '</div>'
@@ -1104,10 +1230,25 @@
           '</div>' +
 
           '<div class="tile span-6">' +
-            '<div class="tile-head"><h2>Expenses ('+fmtMoney(expSum)+')</h2></div>' +
-            '<form id="exp-form" style="display:grid;grid-template-columns:1fr 5.5rem auto;gap:0.45rem;"><input id="ex-t" type="text" placeholder="Item" required><input id="ex-a" type="number" min="1" placeholder="$" required><button type="submit" class="btn btn-primary btn-sm">Add</button></form>' +
-            (state.expenses.length===0 ? '<p class="sub-txt">No expenses logged yet.</p>' : state.expenses.map(function(ex){
-              return '<div class="row-item"><span><strong>'+esc(ex.title)+'</strong> <span class="sub-txt" style="font-size:0.75rem;">· '+fmtDate(ex.date)+'</span></span><span style="display:flex;gap:0.5rem;align-items:center;"><strong>'+fmtMoney(ex.amount)+'</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="'+esc(ex.id)+'">×</button></span></div>';
+            (function () {
+              var dedSum = state.expenses.filter(function(e){return e.deductible!==false;}).reduce(function(a,b){return a+(Number(b.amount)||0);}, 0);
+              var estBack = dedSum * marginalRate(pay.yrGross);
+              return '<div class="tile-head"><div><h2>EOFY Tax Vault ('+fmtMoney(expSum)+')</h2>' +
+                (dedSum > 0 ? '<span class="sub-txt" style="font-size:0.74rem;color:var(--green);">Est. tax back: ~'+fmtMoney(estBack)+'</span>' : '') +
+                '</div>' +
+                (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">ATO CSV</button>' : '') +
+              '</div>';
+            })() +
+            '<form id="exp-form" style="display:grid;gap:0.45rem;">' +
+              '<div style="display:grid;grid-template-columns:1fr 5.5rem;gap:0.45rem;"><input id="ex-t" type="text" placeholder="Item (e.g. Steel-cap boots)" required><input id="ex-a" type="number" min="1" placeholder="$" required></div>' +
+              '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
+                '<select id="ex-cat" style="flex:1;"><option>PPE &amp; Boots</option><option>Sun Protection</option><option>Tools &amp; Gear</option><option>Travel &amp; Parking</option><option>Union &amp; Licences</option><option>Laundry</option><option>Other</option></select>' +
+                '<label style="font-size:0.78rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded" checked> Tax</label>' +
+                '<button type="submit" class="btn btn-primary btn-sm">Add</button>' +
+              '</div>' +
+            '</form>' +
+            (state.expenses.length===0 ? '<p class="sub-txt">Log FIFO deductions (PPE, boots, union fees, parking) and export an ATO-ready CSV at tax time.</p>' : state.expenses.map(function(ex){
+              return '<div class="row-item"><span><strong>'+esc(ex.title)+'</strong> <span class="sub-txt" style="font-size:0.74rem;">· '+esc(ex.category||"FIFO")+' · '+fmtDate(ex.date)+'</span></span><span style="display:flex;gap:0.45rem;align-items:center;">'+(ex.deductible!==false?'<span class="badge rr">Tax</span>':'')+'<strong>'+fmtMoney(ex.amount)+'</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="'+esc(ex.id)+'">×</button></span></div>';
             }).join("")) +
           '</div>'
         );
@@ -1179,6 +1320,28 @@
         document.getElementById("status-txt").textContent = inf.onSite ? ("On Site · D" + inf.day) : ("R&R · D" + inf.day);
 
         var root = document.getElementById("app");
+        var shared = getPartnerShare();
+        if (shared) {
+          var savedR = state.roster;
+          state.roster = Object.assign({}, savedR, shared);
+          var sws = upcomingSwings(5);
+          var pInf = dayInfo(todayISO());
+          state.roster = savedR;
+          document.getElementById("p-eyebrow").textContent = "SHARED ROSTER VIEW";
+          document.getElementById("p-title").textContent = shared.siteName + " (" + shared.onDays + "/" + shared.offDays + ")";
+          root.innerHTML =
+            '<div class="tile hero span-12">' +
+              '<div class="tile-head"><span class="badge '+(pInf.onSite?"site":"rr")+'">'+(pInf.onSite?"Currently On Site":"Currently On R&R")+'</span><button type="button" class="btn btn-secondary btn-sm" id="exit-partner-view">Open my SwingMate</button></div>' +
+              '<div class="big-num">'+pInf.left+' <span>'+(pInf.left===1?"day":"days")+'</span></div>' +
+              '<p class="sub-txt">'+(pInf.onSite?"Home from ":"Back to site ")+fmtDate(pInf.nextISO)+'</p>' +
+            '</div>' +
+            '<div class="tile span-12"><div class="tile-head"><h2>Upcoming swings &amp; R&amp;R</h2></div>' +
+              sws.map(function(sw){
+                return '<div class="row-item"><span><strong>Site:</strong> '+fmtDate(sw.start)+' – '+fmtDate(sw.end)+'</span><span class="badge rr">R&amp;R: '+fmtDate(sw.rrStart)+' – '+fmtDate(sw.rrEnd)+'</span></div>';
+              }).join("") +
+            '</div>';
+          return;
+        }
         if (state.tab === "Today") root.innerHTML = viewToday();
         else if (state.tab === "Roster") root.innerHTML = viewRoster();
         else if (state.tab === "Flights") root.innerHTML = viewFlights();
@@ -1286,6 +1449,47 @@
         if (dc) { state.checklist = state.checklist.filter(function(x){return x.id!==dc.getAttribute("data-del-ck");}); save(); render(); return; }
 
         if (e.target.id === "exp-json") { downloadFile(JSON.stringify(state, null, 2), "swingmate-backup-" + todayISO() + ".json", "application/json"); toast("Backup downloaded"); return; }
+        var li = e.target.closest("[data-leave-idx]");
+        if (li) { state.ui.leaveIdx = Number(li.getAttribute("data-leave-idx")); render(); return; }
+
+        var sics = e.target.closest("[data-sniper-ics]");
+        if (sics) {
+          var fl = state.flights.find(function(x){return x.id===sics.getAttribute("data-sniper-ics");});
+          if (fl) { downloadFile(buildFlightSniperICS(fl), "seat-sniper-" + fl.number + ".ics", "text/calendar;charset=utf-8"); toast("T-80h & T-24h alerts downloaded"); }
+          return;
+        }
+
+        var qgo = e.target.closest("[data-qantas-go]");
+        if (qgo) {
+          var fl2 = state.flights.find(function(x){return x.id===qgo.getAttribute("data-qantas-go");});
+          if (fl2 && fl2.pnr) copyText(fl2.pnr, "Copied PNR " + fl2.pnr + " — opening Qantas");
+          window.open("https://www.qantas.com/au/en/manage-booking.html", "_blank", "noopener");
+          return;
+        }
+
+        if (e.target.id === "copy-partner-link") {
+          var base = window.location.origin + window.location.pathname;
+          var hash = "#share=" + encodeURIComponent([state.roster.onDays, state.roster.offDays, state.roster.startDate, state.roster.siteName || "Site"].join(","));
+          copyText(base + hash, "Partner roster link copied");
+          return;
+        }
+
+        if (e.target.id === "export-ato-csv") {
+          var rows = [["Date","Item","Category","Amount (AUD)","Tax Deductible"]];
+          state.expenses.forEach(function(ex){
+            rows.push([ex.date, '"' + String(ex.title).replace(/"/g,'""') + '"', '"' + String(ex.category||"Other") + '"', ex.amount, ex.deductible!==false?"Yes":"No"]);
+          });
+          downloadFile(rows.map(function(r){return r.join(",");}).join("\r\n"), "swingmate-ato-deductions-" + todayISO() + ".csv", "text/csv;charset=utf-8");
+          toast("ATO CSV downloaded");
+          return;
+        }
+
+        if (e.target.id === "exit-partner-view") {
+          window.location.hash = "";
+          render();
+          return;
+        }
+
         if (e.target.id === "wipe-all") { state = freshState(); save(); render(); toast("Cleared — fresh start"); }
       });
 
@@ -1314,8 +1518,20 @@
         var ck = e.target.getAttribute("data-ck");
         if (ck) { var it = state.checklist.find(function(x){return x.id===ck;}); if (it) it.done = e.target.checked; save(); render(); return; }
         if (e.target.id === "eml-in" && e.target.files[0]) {
+          var fn = (e.target.files[0].name || "").toLowerCase();
           var r = new FileReader();
-          r.onload = function () { var p = parseFlight(String(r.result||"")); if (p) { state.flights.push(p); save(); render(); toast("Imported " + p.number); } };
+          r.onload = function () {
+            var txt = String(r.result || "");
+            if (fn.endsWith(".ics") || txt.indexOf("BEGIN:VCALENDAR") !== -1) {
+              var fs = parseICSFlights(txt);
+              if (fs.length) { fs.forEach(function(x){ state.flights.push(x); }); save(); render(); toast("Imported " + fs.length + " flight(s) from .ics"); }
+              else toast("No flights found in .ics");
+            } else {
+              var p = parseFlight(txt);
+              if (p) { state.flights.push(p); save(); render(); toast("Imported " + p.number); }
+              else toast("Could not read flight from file");
+            }
+          };
           r.readAsText(e.target.files[0]); e.target.value = "";
         }
         if (e.target.id === "imp-json" && e.target.files[0]) {
@@ -1344,6 +1560,7 @@
             id: uid(),
             direction: document.getElementById("m-fdir").value,
             number: document.getElementById("m-fnum").value.trim().toUpperCase(),
+            pnr: (document.getElementById("m-fpnr") ? document.getElementById("m-fpnr").value.trim().toUpperCase() : ""),
             airline: "FIFO",
             origin: document.getElementById("m-forig").value.trim().toUpperCase(),
             destination: document.getElementById("m-fdest").value.trim().toUpperCase(),
@@ -1367,7 +1584,9 @@
           e.preventDefault();
           var t = document.getElementById("ex-t").value.trim(), a = Number(document.getElementById("ex-a").value) || 0;
           if (!t || a <= 0) return;
-          state.expenses.unshift({ id: uid(), title: t, amount: a, date: todayISO() });
+          var cat = document.getElementById("ex-cat") ? document.getElementById("ex-cat").value : "Other";
+          var ded = document.getElementById("ex-ded") ? document.getElementById("ex-ded").checked : true;
+          state.expenses.unshift({ id: uid(), title: t, category: cat, deductible: ded, amount: a, date: todayISO() });
           save(); render(); toast("Expense added");
           return;
         }
@@ -1379,6 +1598,12 @@
           save(); render(); toast("Task added");
         }
       });
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        });
+      }
 
       render();
     })();
