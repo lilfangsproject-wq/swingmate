@@ -1773,7 +1773,7 @@
             '</div>';
           return;
         }
-        if (!state.setupDone && !window.location.search.includes("connected=")) {
+        if (!state.setupDone && state.tab === "Today" && !window.location.search.includes("connected=")) {
           document.getElementById("p-eyebrow").textContent = "GETTING STARTED";
           document.getElementById("p-title").textContent = "Welcome";
           root.innerHTML = viewOnboarding();
@@ -1807,7 +1807,7 @@
         if (e.target.closest("[data-close-modal]") || e.target === modalRoot) { closeModal(); return; }
 
         var tb = e.target.closest("[data-tab]");
-        if (tb) { state.tab = tb.getAttribute("data-tab"); save(); render(); window.scrollTo(0,0); return; }
+        if (tb) { state.tab = tb.getAttribute("data-tab"); state.setupDone = true; save(); render(); window.scrollTo(0,0); return; }
 
         if (e.target.closest("#cycle-theme-btn")) {
           var order = ["oled", "pilbara", "midnight", "daylight"];
@@ -1926,6 +1926,7 @@
         }
         if (e.target.id === "replay-intro") {
           state.setupDone = false;
+          state.tab = "Today";
           state.ui.onbStep = 1;
           render(); window.scrollTo(0, 0);
           return;
