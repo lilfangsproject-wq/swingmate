@@ -719,6 +719,91 @@
       border-color: rgba(167, 139, 250, 0.34);
     }
 
+
+    [data-theme="mint"] {
+      color-scheme: light;
+      --bg: #f1f7f5;
+      --bg-mesh: none;
+      --card: #ffffff;
+      --card-2: #f7fbf9;
+      --card-inner: rgba(6, 78, 59, 0.045);
+      --border: rgba(6, 78, 59, 0.11);
+      --border-hi: rgba(5, 150, 105, 0.45);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --text: #06281e;
+      --muted: #3f6257;
+      --dim: #648278;
+      --accent: #059669;
+      --accent-strong: #047857;
+      --accent-text: #ffffff;
+      --green: #059669;
+      --green-bg: rgba(16, 185, 129, 0.12);
+      --green-border: rgba(16, 185, 129, 0.28);
+      --amber: #047857;
+      --amber-bg: rgba(16, 185, 129, 0.12);
+      --amber-border: rgba(16, 185, 129, 0.28);
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.1);
+      --red-border: rgba(220, 38, 38, 0.24);
+      --input-bg: #eef5f2;
+    }
+
+    [data-theme="coastal"] {
+      color-scheme: light;
+      --bg: #f1f5f9;
+      --bg-mesh: none;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --card-inner: rgba(15, 23, 42, 0.04);
+      --border: rgba(15, 23, 42, 0.1);
+      --border-hi: rgba(2, 132, 199, 0.42);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --text: #0f172a;
+      --muted: #475569;
+      --dim: #64748b;
+      --accent: #0284c7;
+      --accent-strong: #0369a1;
+      --accent-text: #ffffff;
+      --green: #15803d;
+      --green-bg: rgba(22, 163, 74, 0.11);
+      --green-border: rgba(22, 163, 74, 0.25);
+      --amber: #0284c7;
+      --amber-bg: rgba(2, 132, 199, 0.11);
+      --amber-border: rgba(2, 132, 199, 0.25);
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.1);
+      --red-border: rgba(220, 38, 38, 0.24);
+      --input-bg: #eef2f6;
+    }
+
+    [data-theme="sandstone"] {
+      color-scheme: light;
+      --bg: #f7f3ec;
+      --bg-mesh: none;
+      --card: #fffdf9;
+      --card-2: #faf6ef;
+      --card-inner: rgba(68, 44, 24, 0.045);
+      --border: rgba(68, 44, 24, 0.11);
+      --border-hi: rgba(194, 65, 12, 0.42);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      --text: #291d14;
+      --muted: #6b5344;
+      --dim: #8c7363;
+      --accent: #c2410c;
+      --accent-strong: #9a3412;
+      --accent-text: #ffffff;
+      --green: #15803d;
+      --green-bg: rgba(22, 163, 74, 0.11);
+      --green-border: rgba(22, 163, 74, 0.26);
+      --amber: #c2410c;
+      --amber-bg: rgba(194, 65, 12, 0.11);
+      --amber-border: rgba(194, 65, 12, 0.26);
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.1);
+      --red-border: rgba(220, 38, 38, 0.24);
+      --input-bg: #f1ebe1;
+    }
+
   </style>
 </head>
 <body>
@@ -749,7 +834,7 @@
           <h1 id="p-title">Today</h1>
         </div>
         <div class="top-actions">
-          <button type="button" class="pill" id="cycle-theme-btn" title="Switch theme">🎨 Theme</button>
+          <button type="button" class="pill" id="cycle-theme-btn" title="Switch theme">🎨 Theme ▾</button>
           <span class="pill" id="status-pill"><span class="dot" id="status-dot"></span><span id="status-txt">Ready</span></span>
         </div>
       </header>
@@ -1383,6 +1468,38 @@
         );
       }
 
+      var ALL_THEMES = [
+        { id:"oled", g:"Dark", n:"Stealth OLED", d:"Pure black & emerald", sw:"linear-gradient(135deg,#000000 55%,#10b981 55%)" },
+        { id:"pilbara", g:"Dark", n:"Pilbara Amber", d:"Obsidian & hi-vis gold", sw:"linear-gradient(135deg,#13151a 55%,#f59e0b 55%)" },
+        { id:"iron", g:"Dark", n:"Iron Ore", d:"Charcoal & Pilbara rust", sw:"linear-gradient(135deg,#151111 55%,#ea580c 55%)" },
+        { id:"cyan", g:"Dark", n:"Cyan Pulse", d:"Graphite & electric cyan", sw:"linear-gradient(135deg,#0d151c 55%,#06b6d4 55%)" },
+        { id:"hivis", g:"Dark", n:"Hi-Vis Lime", d:"Matte black & safety lime", sw:"linear-gradient(135deg,#12140f 55%,#a3e635 55%)" },
+        { id:"copper", g:"Dark", n:"Sunset Copper", d:"Warm dark & rose copper", sw:"linear-gradient(135deg,#171216 55%,#fb7185 55%)" },
+        { id:"midnight", g:"Dark", n:"Midnight Blue", d:"Deep navy & sky", sw:"linear-gradient(135deg,#090e17 55%,#288cff 55%)" },
+        { id:"mint", g:"Light", n:"Mint Crisp", d:"Bright white & emerald", sw:"linear-gradient(135deg,#f1f7f5 55%,#059669 55%)" },
+        { id:"daylight", g:"Light", n:"Daylight Amber", d:"Clean stone & warm gold", sw:"linear-gradient(135deg,#f2f3f5 55%,#d97706 55%)" },
+        { id:"coastal", g:"Light", n:"Coastal Sky", d:"Crisp white & ocean blue", sw:"linear-gradient(135deg,#f1f5f9 55%,#0284c7 55%)" },
+        { id:"sandstone", g:"Light", n:"Sandstone", d:"Warm cream & terracotta", sw:"linear-gradient(135deg,#f7f3ec 55%,#c2410c 55%)" }
+      ];
+
+      function renderThemeGrid(group) {
+        var cur = state.theme || "oled";
+        return '<div class="grid-2">' + ALL_THEMES.filter(function (t) { return t.g === group; }).map(function (t) {
+          return '<button type="button" class="theme-card' + (cur === t.id ? " active" : "") + '" data-theme-set="' + t.id + '">' +
+            '<span class="swatch" style="background:' + t.sw + '"></span>' +
+            '<span><strong style="display:block;font-size:0.84rem;">' + t.n + '</strong><span class="sub-txt" style="font-size:0.72rem;">' + t.d + '</span></span>' +
+          '</button>';
+        }).join("") + '</div>';
+      }
+
+      function showThemePicker() {
+        openModal(
+          '<div class="tile-head"><div><div class="eyebrow">APPEARANCE</div><h2>Choose a theme</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Done</button></div>' +
+          '<div class="tile-kicker">DARK THEMES</div>' + renderThemeGrid("Dark") +
+          '<div class="tile-kicker" style="margin-top:0.25rem;">LIGHT THEMES</div>' + renderThemeGrid("Light")
+        );
+      }
+
       function showCampModal() {
         openModal(
           '<div class="tile-head"><div><div class="eyebrow">CAMP &amp; SHUTTLE</div><h2>Update site details</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
@@ -1419,7 +1536,7 @@
       function applyTheme() {
         var th = state.theme || "oled";
         document.documentElement.setAttribute("data-theme", th);
-        var cols = { oled: "#000000", pilbara: "#0b0c0f", iron: "#0c0a0a", cyan: "#060b0f", hivis: "#090a07", copper: "#0e0a0d", midnight: "#090e17", daylight: "#f2f3f5" };
+        var cols = { oled: "#000000", pilbara: "#0b0c0f", iron: "#0c0a0a", cyan: "#060b0f", hivis: "#090a07", copper: "#0e0a0d", midnight: "#090e17", daylight: "#f2f3f5", mint: "#f1f7f5", coastal: "#f1f5f9", sandstone: "#f7f3ec" };
         var m = document.getElementById("meta-theme-color");
         if (m) m.setAttribute("content", cols[th] || "#000000");
       }
@@ -1899,22 +2016,11 @@
       }
 
       function viewSettings() {
-        var themes = [
-          { id:"oled", n:"Stealth OLED", d:"Pure black & emerald", sw:"linear-gradient(135deg,#000000 55%,#10b981 55%)" },
-          { id:"pilbara", n:"Pilbara Amber", d:"Obsidian & hi-vis gold", sw:"linear-gradient(135deg,#13151a 55%,#f59e0b 55%)" },
-          { id:"iron", n:"Iron Ore", d:"Charcoal & Pilbara rust", sw:"linear-gradient(135deg,#151111 55%,#ea580c 55%)" },
-          { id:"cyan", n:"Cyan Pulse", d:"Graphite & electric cyan", sw:"linear-gradient(135deg,#0d151c 55%,#06b6d4 55%)" },
-          { id:"hivis", n:"Hi-Vis Lime", d:"Matte black & safety lime", sw:"linear-gradient(135deg,#12140f 55%,#a3e635 55%)" },
-          { id:"copper", n:"Sunset Copper", d:"Warm dark & rose copper", sw:"linear-gradient(135deg,#171216 55%,#fb7185 55%)" },
-          { id:"midnight", n:"Midnight Blue", d:"Deep navy & sky", sw:"linear-gradient(135deg,#090e17 55%,#288cff 55%)" },
-          { id:"daylight", n:"Daylight", d:"Clean light mode", sw:"linear-gradient(135deg,#f2f3f5 55%,#d97706 55%)" }
-        ];
         return (
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Theme (Bento v2)</h2></div>' +
-            '<div class="grid-2">' + themes.map(function(t){
-              return '<button type="button" class="theme-card'+((state.theme||"pilbara")===t.id?" active":"")+'" data-theme-set="'+t.id+'"><span class="swatch" style="background:'+t.sw+'"></span><span><strong style="display:block;font-size:0.86rem;">'+t.n+'</strong><span class="sub-txt" style="font-size:0.74rem;">'+t.d+'</span></span></button>';
-            }).join("") + '</div>' +
+            '<div class="tile-head"><h2>Theme</h2><span class="badge site">' + esc((ALL_THEMES.find(function(x){return x.id===(state.theme||"oled");})||{n:"Stealth OLED"}).n) + '</span></div>' +
+            '<div class="tile-kicker">DARK THEMES</div>' + renderThemeGrid("Dark") +
+            '<div class="tile-kicker" style="margin-top:0.25rem;">LIGHT THEMES</div>' + renderThemeGrid("Light") +
           '</div>' +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Site &amp; airports</h2></div>' +
@@ -2025,12 +2131,19 @@
         if (tb) { state.tab = tb.getAttribute("data-tab"); state.setupDone = true; save(); render(); window.scrollTo(0,0); return; }
 
         if (e.target.closest("#cycle-theme-btn")) {
-          var order = ["oled", "pilbara", "iron", "cyan", "hivis", "copper", "midnight", "daylight"];
-          state.theme = order[(order.indexOf(state.theme || "oled") + 1) % order.length];
-          save(); render(); toast("Theme: " + state.theme); return;
+          showThemePicker();
+          return;
         }
         var th = e.target.closest("[data-theme-set]");
-        if (th) { state.theme = th.getAttribute("data-theme-set"); save(); render(); toast("Theme updated"); return; }
+        if (th) {
+          state.theme = th.getAttribute("data-theme-set");
+          save();
+          render();
+          if (modalRoot.classList.contains("open")) showThemePicker();
+          var foundT = ALL_THEMES.find(function (x) { return x.id === state.theme; });
+          toast("Theme: " + (foundT ? foundT.n : state.theme));
+          return;
+        }
 
         if (e.target.closest("#open-setup-btn") || e.target.closest("#qa-setup")) { showSetupModal(); return; }
         if (e.target.closest("#open-flight-modal-2") || e.target.closest("#qa-flight")) { state.tab = "Flights"; state.setupDone = true; save(); render(); window.scrollTo(0, 0); return; }
