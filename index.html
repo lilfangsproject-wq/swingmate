@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="pilbara">
+<html lang="en" data-theme="oled">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SwingMate — FIFO Companion</title>
-  <meta name="theme-color" id="meta-theme-color" content="#0b0c0f">
+  <meta name="theme-color" id="meta-theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -679,7 +679,7 @@
       function freshState() {
         return {
           tab: "Today",
-          theme: "pilbara",
+          theme: "oled",
           setupDone: false,
           syncCode: genSyncCode(),
           emailDomain: "",
@@ -1177,11 +1177,11 @@
       ];
 
       function applyTheme() {
-        var th = state.theme || "pilbara";
+        var th = state.theme || "oled";
         document.documentElement.setAttribute("data-theme", th);
         var cols = { pilbara: "#0b0c0f", oled: "#000000", midnight: "#090e17", daylight: "#f2f3f5" };
         var m = document.getElementById("meta-theme-color");
-        if (m) m.setAttribute("content", cols[th] || "#0b0c0f");
+        if (m) m.setAttribute("content", cols[th] || "#000000");
       }
 
       function renderFAQ() {
@@ -1524,8 +1524,8 @@
 
       function viewSettings() {
         var themes = [
-          { id:"pilbara", n:"Pilbara Amber", d:"Obsidian & hi-vis gold", sw:"linear-gradient(135deg,#13151a 55%,#f59e0b 55%)" },
           { id:"oled", n:"Stealth OLED", d:"Pure black & emerald", sw:"linear-gradient(135deg,#000000 55%,#10b981 55%)" },
+          { id:"pilbara", n:"Pilbara Amber", d:"Obsidian & hi-vis gold", sw:"linear-gradient(135deg,#13151a 55%,#f59e0b 55%)" },
           { id:"midnight", n:"Midnight Blue", d:"Deep navy & sky", sw:"linear-gradient(135deg,#090e17 55%,#288cff 55%)" },
           { id:"daylight", n:"Daylight", d:"Clean light mode", sw:"linear-gradient(135deg,#f2f3f5 55%,#d97706 55%)" }
         ];
@@ -1639,8 +1639,8 @@
         if (tb) { state.tab = tb.getAttribute("data-tab"); save(); render(); window.scrollTo(0,0); return; }
 
         if (e.target.closest("#cycle-theme-btn")) {
-          var order = ["pilbara", "oled", "midnight", "daylight"];
-          state.theme = order[(order.indexOf(state.theme || "pilbara") + 1) % order.length];
+          var order = ["oled", "pilbara", "midnight", "daylight"];
+          state.theme = order[(order.indexOf(state.theme || "oled") + 1) % order.length];
           save(); render(); toast("Theme: " + state.theme); return;
         }
         var th = e.target.closest("[data-theme-set]");
