@@ -619,6 +619,12 @@
       function fmtMoney(n) { return "$" + (Number(n) || 0).toLocaleString("en-AU", { maximumFractionDigits: 0 }); }
       function esc(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
       function uid() { return Math.random().toString(36).slice(2, 9); }
+      function genSyncCode() {
+        var bytes = new Uint8Array(5);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+        else for (var i = 0; i < 5; i++) bytes[i] = Math.floor(Math.random() * 256);
+        return "sm-" + Array.from(bytes, function (b) { return b.toString(36).padStart(2, "0"); }).join("").slice(0, 8);
+      }
       function minusMins(hhmm, m) {
         var p = (hhmm || "").split(":");
         if (p.length !== 2) return "";
@@ -633,6 +639,8 @@
           tab: "Today",
           theme: "pilbara",
           setupDone: false,
+          syncCode: genSyncCode(),
+          emailDomain: "",
           roster: {
             label: "2/1",
             onDays: 14,
@@ -681,6 +689,8 @@
             tab: p.tab || d.tab,
             theme: p.theme || d.theme,
             setupDone: !!p.setupDone,
+            syncCode: p.syncCode || d.syncCode,
+            emailDomain: p.emailDomain || "",
             roster: Object.assign({}, d.roster, p.roster || {}),
             pay: Object.assign({}, d.pay, p.pay || {}),
             flights: Array.isArray(p.flights) ? p.flights : [],
@@ -1173,7 +1183,18 @@
 
       function viewFlights() {
         var sorted = state.flights.slice().sort(function(a,b){return a.departureDate.localeCompare(b.departureDate);});
+        var host = window.location.hostname || "";
+        var defaultDomain = (host && host.indexOf("github.io") === -1 && host.indexOf("pages.dev") === -1 && host.indexOf("workers.dev") === -1) ? host : (state.emailDomain || "yourdomain.com");
+        var fwdAddr = "flights+" + state.syncCode + "@" + defaultDomain;
         return (
+          '<div class="tile hero span-12">' +
+            '<div class="tile-head"><div><div class="eyebrow">CLOUDFLARE AUTO-IMPORT</div><h2>Forward bookings to auto-add flights</h2></div><button type="button" class="btn btn-primary btn-sm" id="sync-flights-btn">Sync now</button></div>' +
+            '<p class="sub-txt">Set up a Gmail/Outlook auto-forward rule for Qantas, Virgin, CTM, or FCM emails to your private address below:</p>' +
+            '<div class="row-item" style="flex-wrap:wrap;">' +
+              '<code style="font-size:0.84rem;color:var(--accent);word-break:break-all;">' + esc(fwdAddr) + '</code>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="copy-fwd-addr" data-addr="' + esc(fwdAddr) + '">Copy address</button>' +
+            '</div>' +
+          '</div>' +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">+ Add flight</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">.eml / .ics<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
             (sorted.length === 0 ? (
@@ -1481,6 +1502,36 @@
           });
           downloadFile(rows.map(function(r){return r.join(",");}).join("\r\n"), "swingmate-ato-deductions-" + todayISO() + ".csv", "text/csv;charset=utf-8");
           toast("ATO CSV downloaded");
+          return;
+        }
+
+        if (e.target.id === "copy-fwd-addr") {
+          copyText(e.target.getAttribute("data-addr"), "Forwarding address copied");
+          return;
+        }
+
+        if (e.target.id === "sync-flights-btn") {
+          var btn = e.target;
+          btn.disabled = true;
+          btn.textContent = "Syncing…";
+          fetch("./api/flights/" + encodeURIComponent(state.syncCode))
+            .then(function (r) { if (!r.ok) throw new Error("not_ready"); return r.json(); })
+            .then(function (data) {
+              var incoming = Array.isArray(data.flights) ? data.flights : [];
+              var added = 0;
+              incoming.forEach(function (f) {
+                var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
+                if (!dup) { state.flights.push(f); added++; }
+              });
+              if (added > 0) { save(); render(); toast("Synced " + added + " new flight(s)"); }
+              else toast("Up to date — no new emailed flights");
+            })
+            .catch(function () {
+              toast("Connect repo to Cloudflare Workers + KV to enable email sync");
+            })
+            .finally(function () {
+              if (btn) { btn.disabled = false; btn.textContent = "Sync now"; }
+            });
           return;
         }
 
