@@ -10,13 +10,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SwingMate">
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=4">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=4">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=5">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    /* Bento Box v2 Design System & Themes */
+    /* Bento Box Pro v2 Design System & Themes */
     :root, [data-theme="pilbara"] {
       color-scheme: dark;
       --bg: #0b0c0f;
@@ -239,10 +239,11 @@
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      padding: 0.4rem 0.75rem;
+      padding: 0.42rem 0.78rem;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--card);
+      box-shadow: var(--sheen), 0 2px 10px rgba(0, 0, 0, 0.14);
       font-size: 0.76rem;
       font-weight: 650;
       color: var(--muted);
@@ -252,28 +253,30 @@
     .dot { width: 0.45rem; height: 0.45rem; border-radius: 999px; background: var(--green); }
     .dot.site { background: var(--accent); }
 
-    /* Bento Box v2 Grid */
+    /* Bento Box Pro v2 Grid */
     .bento {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 0.85rem;
+      gap: 0.9rem;
     }
 
     .tile {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 1.35rem;
-      padding: 1.2rem;
-      box-shadow: var(--sheen);
+      border-radius: 1.45rem;
+      padding: 1.22rem;
+      box-shadow: var(--sheen), 0 8px 24px -12px rgba(0, 0, 0, 0.35);
       display: flex;
       flex-direction: column;
       gap: 0.85rem;
       min-width: 0;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .tile.hero {
-      background: linear-gradient(145deg, var(--card-2), var(--card));
+      background: radial-gradient(110% 90% at 0% 0%, var(--amber-bg), transparent 55%), linear-gradient(155deg, var(--card-2), var(--card));
       border-color: var(--border-hi);
+      box-shadow: var(--sheen), 0 12px 32px -14px rgba(0, 0, 0, 0.48);
     }
 
     .span-12 { grid-column: span 12; }
@@ -301,14 +304,15 @@
     }
 
     .big-num {
-      font-size: clamp(2.3rem, 5vw, 3.1rem);
+      font-size: clamp(2.4rem, 5.2vw, 3.2rem);
       font-weight: 850;
-      letter-spacing: -0.04em;
+      letter-spacing: -0.045em;
       line-height: 1;
+      font-variant-numeric: tabular-nums;
     }
     .big-num span { font-size: 1.05rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
 
-    .stat-num { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    .stat-num { font-size: 1.48rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
     .sub-txt { font-size: 0.82rem; color: var(--muted); margin: 0; }
 
     .badge {
@@ -434,6 +438,10 @@
     .cal-day.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
     .cal-flight { position: absolute; top: 0.22rem; right: 0.28rem; font-size: 0.62rem; font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -0.02em; }
     .cal-hol { position: absolute; bottom: 0.28rem; right: 0.3rem; font-size: 0.6rem; font-weight: 800; color: var(--accent); }
+    .cal-match { position: absolute; bottom: 0.24rem; left: 0.3rem; font-size: 0.58rem; font-weight: 800; color: var(--green); line-height: 1; }
+    .wx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
+    .wx-day { padding: 0.5rem 0.35rem; border-radius: 0.85rem; background: var(--card-inner); border: 1px solid var(--border); display: grid; gap: 0.15rem; text-align: center; font-size: 0.72rem; }
+    .wx-day.fly { border-color: var(--border-hi); background: var(--amber-bg); }
 
     /* FAQ Accordion (matching iphone-sharing.html) */
     .faq-list { display: grid; gap: 0.65rem; }
@@ -575,9 +583,11 @@
         right: 0;
         display: grid;
         grid-template-columns: repeat(6, 1fr);
-        background: var(--card);
+        background: color-mix(in srgb, var(--card) 86%, transparent);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
         border-top: 1px solid var(--border);
-        padding: 0.35rem 0.2rem calc(0.35rem + env(safe-area-inset-bottom));
+        padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
         z-index: 100;
       }
       .m-btn {
@@ -586,11 +596,12 @@
         align-items: center;
         gap: 0.18rem;
         padding: 0.38rem 0.15rem;
+        border-radius: 0.75rem;
         font-size: 0.64rem;
         font-weight: 650;
         color: var(--dim);
       }
-      .m-btn.active { color: var(--accent); }
+      .m-btn.active { color: var(--accent); background: var(--card-inner); }
     }
 
     /* First-time Welcome / Intro Flow */
@@ -811,11 +822,11 @@
     <aside>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-<img src="./icon-192.png?v=4" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
+<img src="./icon-192.png?v=5" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
         </div>
         <div>
           <div class="brand-name">SwingMate</div>
-          <div class="brand-tag">BENTO FIFO</div>
+          <div class="brand-tag">BENTO PRO V2</div>
         </div>
       </div>
       <nav class="side-nav" id="side-nav" aria-label="Main navigation"></nav>
@@ -1041,7 +1052,8 @@
             campName: "",
             roomNumber: "",
             shuttleTime: "",
-            customBlocks: []
+            customBlocks: [],
+            partnerRoster: null
           },
           pay: {
             mode: "hourly",
@@ -1058,6 +1070,7 @@
             nightUpliftMode: "flat",
             superRate: 12,
             estimateTax: true,
+            zoneOffset: 0,
             savingsTarget: 0,
             amountSaved: 0
           },
@@ -1114,16 +1127,19 @@
           .catch(function () {});
       }
       var _syncTimer = null;
+      function pushStateNow() {
+        if (!navigator.onLine || !state.syncCode) return Promise.resolve(false);
+        clearTimeout(_syncTimer);
+        return fetch("./api/state/" + encodeURIComponent(state.syncCode), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state: state, updatedAt: state.updatedAt || Date.now() })
+        }).then(function (r) { return r.ok; }).catch(function () { return false; });
+      }
       function pushStateSilent() {
         if (!navigator.onLine || !state.syncCode) return;
         clearTimeout(_syncTimer);
-        _syncTimer = setTimeout(function () {
-          fetch("./api/state/" + encodeURIComponent(state.syncCode), {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ state: state, updatedAt: state.updatedAt })
-          }).catch(function () {});
-        }, 1200);
+        _syncTimer = setTimeout(function () { pushStateNow(); }, 1200);
       }
       function save(skipRemote) {
         if (!skipRemote) state.updatedAt = Date.now();
@@ -1150,13 +1166,15 @@
         modalRoot.classList.remove("open");
       }
 
-      function dayInfo(iso) {
-        var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
-          ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
+      function computeDayInfo(iso, rosterObj) {
+        var r = rosterObj || state.roster;
+        var startISO = (r && r.startDate) || todayISO();
+        var blocks = r && Array.isArray(r.customBlocks) && r.customBlocks.length >= 2
+          ? r.customBlocks.filter(function (b) { return Number(b.days) > 0; })
           : null;
         if (blocks && blocks.length >= 2) {
           var cyc = blocks.reduce(function (a, b) { return a + Number(b.days); }, 0);
-          var diff = Math.round((parseISO(iso) - parseISO(state.roster.startDate)) / 86400000);
+          var diff = Math.round((parseISO(iso) - parseISO(startISO)) / 86400000);
           var mod = ((diff % cyc) + cyc) % cyc;
           var acc = 0;
           for (var i = 0; i < blocks.length; i++) {
@@ -1165,7 +1183,6 @@
               var t = blocks[i].type; // "day", "night", "off"
               var onSite = t !== "off";
               var dayInBlock = (mod - acc) + 1;
-              // Calculate days left until next onSite <-> off flip
               var left = len - (mod - acc);
               var j = (i + 1) % blocks.length;
               while (j !== i && ((blocks[j].type !== "off") === onSite)) {
@@ -1185,10 +1202,10 @@
             acc += len;
           }
         }
-        var on = Math.max(1, Number(state.roster.onDays) || 14);
-        var off = Math.max(1, Number(state.roster.offDays) || 7);
+        var on = Math.max(1, Number(r && r.onDays) || 14);
+        var off = Math.max(1, Number(r && r.offDays) || 7);
         var cyc2 = on + off;
-        var diff2 = Math.round((parseISO(iso) - parseISO(state.roster.startDate)) / 86400000);
+        var diff2 = Math.round((parseISO(iso) - parseISO(startISO)) / 86400000);
         var mod2 = ((diff2 % cyc2) + cyc2) % cyc2;
         var onSite2 = mod2 < on;
         return {
@@ -1200,6 +1217,237 @@
           left: onSite2 ? (on - mod2) : (cyc2 - mod2),
           nextISO: addDays(iso, onSite2 ? (on - mod2) : (cyc2 - mod2))
         };
+      }
+
+      function dayInfo(iso) {
+        return computeDayInfo(iso, state.roster);
+      }
+
+      function upcomingOverlapRR(daysAhead) {
+        var pr = state.roster.partnerRoster;
+        if (!pr) return [];
+        var span = daysAhead || 90;
+        var today = todayISO();
+        var streaks = [];
+        var cur = null;
+        for (var i = 0; i < span; i++) {
+          var iso = addDays(today, i);
+          var bothOff = !dayInfo(iso).onSite && !computeDayInfo(iso, pr).onSite;
+          if (bothOff) {
+            if (!cur) cur = { start: iso, end: iso, days: 1 };
+            else { cur.end = iso; cur.days++; }
+          } else if (cur) {
+            streaks.push(cur);
+            cur = null;
+          }
+        }
+        if (cur) streaks.push(cur);
+        return streaks;
+      }
+
+      function getNightFlipAdvice(todayIso) {
+        var blocks = Array.isArray(state.roster.customBlocks) ? state.roster.customBlocks : [];
+        if (!blocks.some(function (b) { return b && b.type === "night" && Number(b.days) > 0; })) return null;
+        var iso = todayIso || todayISO();
+        var t0 = dayInfo(iso).shiftType;
+        var t1 = dayInfo(addDays(iso, 1)).shiftType;
+        if (t0 === "day" && t1 === "night") {
+          return {
+            badge: "Day → Night tomorrow",
+            title: "Night-shift flip tonight",
+            tip: "Stay up slightly later tonight, sleep in tomorrow, then grab a 90-min pre-shift nap (14:00–15:30) before your first night."
+          };
+        }
+        if (t0 === "night" && dayInfo(addDays(iso, -1)).shiftType === "day") {
+          return {
+            badge: "First Night",
+            title: "Lock in night rhythm",
+            tip: "Eat a light meal before shift, stop caffeine 6 hrs before knock-off, and keep camp room cold & blacked out."
+          };
+        }
+        if (t0 === "night" && t1 === "off") {
+          return {
+            badge: "Last Night → R&R",
+            title: "Flip back for R&R tomorrow",
+            tip: "After knock-off, take a short 90-min morning nap only, get outside sunlight by midday, then sleep normal time tonight."
+          };
+        }
+        if (t0 === "off" && dayInfo(addDays(iso, -1)).shiftType === "night") {
+          return {
+            badge: "R&R Flip Day",
+            title: "Body-clock reset",
+            tip: "Skip long afternoon naps today and get 20 mins of bright morning/midday sun so you sleep straight through tonight."
+          };
+        }
+        return null;
+      }
+
+      /* Site Weather (Free Open-Meteo, $0, 3h local cache) */
+      var FIFO_COORDS = {
+        PER: [-31.94, 115.97, "Perth"],
+        KTA: [-20.71, 116.77, "Karratha"],
+        PHE: [-20.38, 118.63, "Port Hedland"],
+        ZNE: [-23.42, 119.80, "Newman"],
+        PBO: [-23.17, 117.75, "Paraburdoo"],
+        BME: [-17.95, 122.23, "Broome"],
+        KGI: [-30.79, 121.46, "Kalgoorlie"],
+        LEA: [-22.24, 114.09, "Learmonth"],
+        KNX: [-15.78, 128.71, "Kununurra"],
+        GTE: [-13.97, 136.46, "Groote Eylandt"],
+        ISA: [-20.66, 139.49, "Mount Isa"],
+        MKY: [-21.17, 149.18, "Mackay"],
+        TSV: [-19.25, 146.77, "Townsville"],
+        ROK: [-23.38, 150.48, "Rockhampton"],
+        DRW: [-12.41, 130.88, "Darwin"],
+        GET: [-28.80, 114.70, "Geraldton"],
+        OLP: [-30.48, 136.88, "Olympic Dam"]
+      };
+      var WX_CACHE_KEY = "swingmate_wx_v1";
+      var _wxMem = null;
+      var _wxFetchingKey = "";
+      function getSiteLocationQuery() {
+        var code = (state.roster.siteAirport || "").trim().toUpperCase();
+        if (code && FIFO_COORDS[code]) {
+          var c = FIFO_COORDS[code];
+          return { key: "iata:" + code, lat: c[0], lon: c[1], name: state.roster.siteName || c[2] };
+        }
+        var nm = (state.roster.siteName || "").trim();
+        if (!nm) return null;
+        return { key: "name:" + nm.toLowerCase(), query: nm, name: nm };
+      }
+      function wxIcon(code) {
+        if (code === 0) return "☀️";
+        if (code <= 3) return "⛅";
+        if (code <= 48) return "🌫️";
+        if (code <= 67 || (code >= 80 && code <= 82)) return "🌧️";
+        if (code >= 95) return "⛈️";
+        return "🌤️";
+      }
+      function getCachedWeather(locKey) {
+        if (_wxMem && _wxMem.key === locKey) return _wxMem;
+        try {
+          var raw = localStorage.getItem(WX_CACHE_KEY);
+          if (!raw) return null;
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.key === locKey && Array.isArray(parsed.days)) {
+            _wxMem = parsed;
+            return parsed;
+          }
+        } catch (_) {}
+        return null;
+      }
+      function loadSiteWeather() {
+        var loc = getSiteLocationQuery();
+        if (!loc || !navigator.onLine) return;
+        var cached = getCachedWeather(loc.key);
+        if (cached && (Date.now() - Number(cached.ts || 0) < 3 * 3600000)) return;
+        if (_wxFetchingKey === loc.key) return;
+        _wxFetchingKey = loc.key;
+        var resolveCoords = loc.lat != null
+          ? Promise.resolve({ lat: loc.lat, lon: loc.lon, name: loc.name })
+          : fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(loc.query) + "&count=1&countryCode=AU")
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (g) {
+                var hit = g && Array.isArray(g.results) && g.results[0];
+                return hit ? { lat: hit.latitude, lon: hit.longitude, name: hit.name || loc.name } : null;
+              });
+        resolveCoords
+          .then(function (coords) {
+            if (!coords) return null;
+            return fetch("https://api.open-meteo.com/v1/forecast?latitude=" + coords.lat + "&longitude=" + coords.lon + "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=5")
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (wx) {
+                if (!wx || !wx.daily || !Array.isArray(wx.daily.time)) return;
+                var days = wx.daily.time.slice(0, 4).map(function (dt, idx) {
+                  return {
+                    date: dt,
+                    max: Math.round(wx.daily.temperature_2m_max[idx]),
+                    min: Math.round(wx.daily.temperature_2m_min[idx]),
+                    rain: Math.round(wx.daily.precipitation_probability_max[idx] || 0),
+                    code: Number(wx.daily.weather_code[idx] || 0)
+                  };
+                });
+                var doc = { key: loc.key, name: coords.name, ts: Date.now(), days: days };
+                _wxMem = doc;
+                try { localStorage.setItem(WX_CACHE_KEY, JSON.stringify(doc)); } catch (_) {}
+                if (state.tab === "Today") render();
+              });
+          })
+          .catch(function () {})
+          .finally(function () { _wxFetchingKey = ""; });
+      }
+
+      /* 1-Tap ATO FIFO Tax Presets & Local Receipt Photo Vault (IndexedDB) */
+      var ATO_PRESETS = [
+        { label: "🥾 Boots $220", title: "Steel-cap work boots", amount: 220, category: "PPE & Boots" },
+        { label: "🧺 Laundry $150", title: "Hi-vis workwear laundry", amount: 150, category: "Laundry" },
+        { label: "🅿️ Parking $65", title: "Airport FIFO parking", amount: 65, category: "Travel & Parking" },
+        { label: "🕶️ Sunnies $45", title: "Safety sunnies / SPF", amount: 45, category: "Sun Protection" },
+        { label: "🧰 Ticket $180", title: "Union / high-risk ticket", amount: 180, category: "Union & Licences" }
+      ];
+      var ZONE_OFFSETS = [
+        { label: "No Zone", val: 0 },
+        { label: "Zone B ($57)", val: 57 },
+        { label: "Zone A ($338)", val: 338 },
+        { label: "Special ($1,173)", val: 1173 }
+      ];
+      var _pendingReceiptDataUrl = "";
+      function openReceiptDB() {
+        return new Promise(function (resolve, reject) {
+          if (typeof indexedDB === "undefined") { reject(new Error("no-idb")); return; }
+          var req = indexedDB.open("swingmate_receipts_v1", 1);
+          req.onupgradeneeded = function () {
+            var db = req.result;
+            if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos");
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+      function saveReceiptPhoto(id, dataUrl) {
+        if (!id || !dataUrl) return Promise.resolve(false);
+        return openReceiptDB().then(function (db) {
+          return new Promise(function (resolve) {
+            var tx = db.transaction("photos", "readwrite");
+            tx.objectStore("photos").put(dataUrl, id);
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+          });
+        }).catch(function () { return false; });
+      }
+      function getReceiptPhoto(id) {
+        if (!id) return Promise.resolve("");
+        return openReceiptDB().then(function (db) {
+          return new Promise(function (resolve) {
+            var tx = db.transaction("photos", "readonly");
+            var req = tx.objectStore("photos").get(id);
+            req.onsuccess = function () { resolve(req.result || ""); };
+            req.onerror = function () { resolve(""); };
+          });
+        }).catch(function () { return ""; });
+      }
+      function deleteReceiptPhoto(id) {
+        if (!id) return Promise.resolve();
+        return openReceiptDB().then(function (db) {
+          return new Promise(function (resolve) {
+            var tx = db.transaction("photos", "readwrite");
+            tx.objectStore("photos").delete(id);
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { resolve(); };
+          });
+        }).catch(function () {});
+      }
+      function showReceiptModal(expId) {
+        var ex = state.expenses.find(function (x) { return x.id === expId; });
+        if (!ex) return;
+        getReceiptPhoto(expId).then(function (url) {
+          if (!url) { toast("Receipt photo is only stored on the device that snapped it"); return; }
+          openModal(
+            '<div class="tile-head"><div><div class="eyebrow">RECEIPT PHOTO</div><h2>' + esc(ex.title) + ' · ' + fmtMoney(ex.amount) + '</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+            '<img src="' + url + '" alt="Receipt" style="width:100%;max-height:62vh;object-fit:contain;border-radius:0.85rem;border:1px solid var(--border);">' +
+            '<p class="sub-txt">' + esc(ex.category) + ' · ' + fmtDate(ex.date) + ' · Stored privately on this device.</p>'
+          );
+        });
       }
 
       /* WA Public Holidays */
@@ -1395,10 +1643,28 @@
 
       function buildRosterICS() {
         var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//EN"];
-        upcomingSwings(9).forEach(function (sw, i) {
-          lines.push("BEGIN:VEVENT", "UID:s-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.start.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.end, 1).replace(/-/g, ""), "SUMMARY:On Site", "END:VEVENT");
-          lines.push("BEGIN:VEVENT", "UID:r-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.rrStart.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.rrEnd, 1).replace(/-/g, ""), "SUMMARY:R&R", "END:VEVENT");
-        });
+        var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
+          ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
+          : null;
+        if (blocks && blocks.length >= 2) {
+          var cyc = blocks.reduce(function (a, b) { return a + Number(b.days); }, 0);
+          var info0 = dayInfo(todayISO());
+          var cursor = addDays(todayISO(), -info0.mod);
+          for (var c = 0; c < 9; c++) {
+            blocks.forEach(function (blk, bi) {
+              var len = Number(blk.days);
+              var endExcl = addDays(cursor, len);
+              var sum = blk.type === "off" ? "R&R" : blk.type === "night" ? "Night Shift" : "Day Shift";
+              lines.push("BEGIN:VEVENT", "UID:cb-" + c + "-" + bi + "@swingmate", "DTSTART;VALUE=DATE:" + cursor.replace(/-/g, ""), "DTEND;VALUE=DATE:" + endExcl.replace(/-/g, ""), "SUMMARY:" + sum, "END:VEVENT");
+              cursor = endExcl;
+            });
+          }
+        } else {
+          upcomingSwings(9).forEach(function (sw, i) {
+            lines.push("BEGIN:VEVENT", "UID:s-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.start.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.end, 1).replace(/-/g, ""), "SUMMARY:On Site", "END:VEVENT");
+            lines.push("BEGIN:VEVENT", "UID:r-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.rrStart.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.rrEnd, 1).replace(/-/g, ""), "SUMMARY:R&R", "END:VEVENT");
+          });
+        }
         (state.flights || []).forEach(function (f, i) {
           if (!f || !f.departureDate) return;
           var dep = parseFlightDateTime(f.departureDate, f.departureTime || "06:00", 6);
@@ -1682,6 +1948,56 @@
         );
       }
 
+      function liveCalendarUrls() {
+        var origin = (window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "https://fifo.8368872.xyz";
+        var httpsUrl = origin + "/api/ics/" + encodeURIComponent(state.syncCode) + ".ics";
+        var webcalUrl = httpsUrl.replace(/^https?:\/\//i, "webcal://");
+        return { httpsUrl: httpsUrl, webcalUrl: webcalUrl };
+      }
+
+      function showWebcalModal() {
+        var urls = liveCalendarUrls();
+        openModal(
+          '<div class="tile-head"><div><div class="eyebrow">LIVE CALENDAR</div><h2>Auto-updating swing &amp; flight feed</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+          '<p class="sub-txt">Subscribe once — any new flights, seat numbers, or roster changes sync straight to your phone calendar automatically.</p>' +
+          '<a class="btn btn-primary" href="' + esc(urls.webcalUrl) + '" style="width:100%;">Subscribe on iPhone / Apple Calendar</a>' +
+          '<button type="button" class="btn btn-secondary" id="copy-webcal-url" data-url="' + esc(urls.httpsUrl) + '" style="width:100%;">Copy URL (for Google / Outlook / Partner)</button>' +
+          '<p class="sub-txt" style="font-size:0.76rem;word-break:break-all;">' + esc(urls.httpsUrl) + '</p>'
+        );
+      }
+
+      function parsePartnerShareString(str) {
+        var s = String(str || "").trim();
+        if (!s) return null;
+        var idx = s.indexOf("#share=");
+        var payload = idx !== -1 ? s.slice(idx + 7) : s;
+        var parts = decodeURIComponent(payload).split(",");
+        if (parts.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(parts[2])) return null;
+        var on = Math.max(1, Number(parts[0]) || 14);
+        var off = Math.max(1, Number(parts[1]) || 7);
+        return { name: parts[3] || "Partner", label: on + "/" + off, onDays: on, offDays: off, startDate: parts[2] };
+      }
+
+      function showOverlapModal() {
+        var pr = state.roster.partnerRoster || { name: "Partner", onDays: 8, offDays: 6, startDate: todayISO(), label: "8/6" };
+        openModal(
+          '<div class="tile-head"><div><div class="eyebrow">ROSTER OVERLAP</div><h2>Compare partner or mate roster</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+          '<form id="m-overlap-form" style="display:grid;gap:0.75rem;">' +
+            '<div class="field"><label for="ov-link">Paste a Partner live link (optional)</label><input id="ov-link" type="text" placeholder="https://fifo.8368872.xyz/#share=8,6,2026-12-01,Site"></div>' +
+            '<div class="grid-3">' +
+              '<div class="field"><label for="ov-name">Label</label><input id="ov-name" type="text" placeholder="Partner / Mate" value="' + esc(pr.name || "Partner") + '"></div>' +
+              '<div class="field"><label for="ov-on">On days</label><input id="ov-on" type="number" min="1" max="90" value="' + esc(pr.onDays || 8) + '"></div>' +
+              '<div class="field"><label for="ov-off">R&amp;R days</label><input id="ov-off" type="number" min="1" max="90" value="' + esc(pr.offDays || 6) + '"></div>' +
+            '</div>' +
+            '<div class="field"><label for="ov-start">Their swing start date</label><input id="ov-start" type="date" value="' + esc(pr.startDate || todayISO()) + '"></div>' +
+            '<div style="display:flex;gap:0.5rem;">' +
+              (state.roster.partnerRoster ? '<button type="button" class="btn btn-danger btn-sm" id="clear-overlap-btn">Clear</button>' : '') +
+              '<button type="submit" class="btn btn-primary" style="flex:1;">Show shared R&amp;R days</button>' +
+            '</div>' +
+          '</form>'
+        );
+      }
+
       /* Navigation */
       var TABS = [
         { n:"Today", e:"SWING OVERVIEW", t:"Today", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>' },
@@ -1829,6 +2145,20 @@
         }
         var nextF = state.flights.slice().sort(function(a,b){return a.departureDate.localeCompare(b.departureDate);}).find(function(f){return f.departureDate >= todayISO();});
         var doneC = state.checklist.filter(function(c){return c.done;}).length;
+        var flipAdv = getNightFlipAdvice(todayISO());
+        var locQ = getSiteLocationQuery();
+        var wxData = locQ ? getCachedWeather(locQ.key) : null;
+        if (locQ && !wxData) loadSiteWeather();
+        var wxTip = "";
+        if (wxData && wxData.days && wxData.days.length) {
+          var maxT = Math.max.apply(null, wxData.days.map(function (d) { return d.max; }));
+          var minT = Math.min.apply(null, wxData.days.map(function (d) { return d.min; }));
+          var maxRain = Math.max.apply(null, wxData.days.map(function (d) { return d.rain; }));
+          if (maxT >= 38) wxTip = "Extreme heat (" + maxT + "°C) — pack extra electrolytes";
+          else if (maxRain >= 50) wxTip = "Rain likely — pack wet-weather gear";
+          else if (minT <= 10) wxTip = "Cool camp nights (" + minT + "°C) — pack a jumper";
+          else wxTip = "Clear swing window — " + wxData.days[0].max + "°C / " + wxData.days[0].min + "°C today";
+        }
 
         return (
           (!state.setupDone ? (
@@ -1838,6 +2168,13 @@
                 '<button type="button" class="btn btn-primary btn-sm" id="open-setup-btn">Set up swing</button>' +
               '</div>' +
               '<p class="sub-txt">SwingMate starts completely blank—no fake flights or dummy numbers. Plug in your roster pattern and start date to lock in your countdown.</p>' +
+            '</div>'
+          ) : '') +
+
+          (flipAdv ? (
+            '<div class="tile hero span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">NIGHT SHIFT FLIP</div><h2>' + esc(flipAdv.title) + '</h2></div><span class="badge site">' + esc(flipAdv.badge) + '</span></div>' +
+              '<p class="sub-txt">' + esc(flipAdv.tip) + '</p>' +
             '</div>'
           ) : '') +
 
@@ -1898,6 +2235,24 @@
               '<p class="sub-txt">Save your village, room number, and morning bus time here.</p>'
             )) +
           '</div>' +
+
+          (locQ ? (
+            '<div class="tile span-12">' +
+              '<div class="tile-head">' +
+                '<div><div class="eyebrow">SITE WEATHER · ' + esc(locQ.name.toUpperCase()) + '</div><h2>' + (wxTip ? esc(wxTip) : 'Forecast ready when online') + '</h2></div>' +
+                '<span class="badge site">' + (wxData && wxData.days && wxData.days[0] ? (wxIcon(wxData.days[0].code) + ' ' + wxData.days[0].max + '°C') : 'Open-Meteo') + '</span>' +
+              '</div>' +
+              (wxData && wxData.days ? (
+                '<div class="wx-grid">' +
+                  wxData.days.map(function (d) {
+                    var isFly = nextF && nextF.departureDate === d.date;
+                    var lbl = d.date === todayISO() ? "Today" : parseISO(d.date).toLocaleDateString("en-AU", { weekday: "short" });
+                    return '<div class="wx-day' + (isFly ? ' fly' : '') + '"><span class="tile-kicker">' + esc(lbl) + (isFly ? ' ✈' : '') + '</span><strong style="font-size:1.1rem;">' + wxIcon(d.code) + '</strong><strong>' + d.max + '° / ' + d.min + '°</strong><span class="sub-txt" style="font-size:0.68rem;">' + d.rain + '% rain</span></div>';
+                  }).join("") +
+                '</div>'
+              ) : '') +
+            '</div>'
+          ) : '') +
 
           '<div class="tile span-12">' +
             '<div class="tile-head"><span class="tile-kicker">QUICK ACTIONS</span></div>' +
@@ -1967,6 +2322,7 @@
           if (!fMap[f.departureDate]) fMap[f.departureDate] = [];
           fMap[f.departureDate].push(f);
         });
+        var pr = state.roster.partnerRoster;
         var cells = ["M","T","W","T","F","S","S"].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join("");
         for (var b=0; b<dow; b++) cells += '<div class="cal-day empty"></div>';
         var onSiteHols = [];
@@ -1980,8 +2336,10 @@
           var flightBadge = dayFlights.length
             ? '<span class="cal-flight" aria-label="' + dayFlights.length + ' flight(s)">✈' + (dayFlights.length > 1 ? dayFlights.length : '') + '</span>'
             : '';
+          var bothOff = pr && !inf.onSite && !computeDayInfo(iso, pr).onSite;
+          var matchBadge = bothOff ? '<span class="cal-match" title="Both on R&R">★</span>' : '';
           var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
-          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
+          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + matchBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay);
         var selHol = getWAHoliday(state.ui.selectedDay);
@@ -1990,9 +2348,11 @@
         });
         var cycStats = getRosterCycleStats();
         var isCustomActive = cycStats.isCustom;
-        var selDayLabel = si.shiftType === "night"
+        var selMatch = pr && !si.onSite && !computeDayInfo(state.ui.selectedDay, pr).onSite;
+        var selDayLabel = (si.shiftType === "night"
           ? ("Night Shift (N" + si.day + ")")
-          : (si.onSite ? ("On Site (Day " + si.day + ")") : ("R&amp;R (Day " + si.day + ")"));
+          : (si.onSite ? ("On Site (Day " + si.day + ")") : ("R&amp;R (Day " + si.day + ")"))) + (selMatch ? ' · <strong style="color:var(--green);">★ Both off</strong>' : '');
+        var overlaps = pr ? upcomingOverlapRR(90).slice(0, 3) : [];
 
         return (
           '<div class="tile span-12">' +
@@ -2002,12 +2362,26 @@
             '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
               '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + selDayLabel + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
               '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="open-overlap-modal">' + (pr ? '★ Overlap: ' + esc(pr.name || 'Partner') : 'Compare roster') + '</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="open-webcal-modal">Live calendar</button>' +
                 '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Add swings to iPhone Calendar</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
+          (pr ? (
+            '<div class="tile span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">ROSTER OVERLAP · ' + esc((pr.name || 'PARTNER').toUpperCase()) + ' (' + esc(pr.label || (pr.onDays + '/' + pr.offDays)) + ')</div><h2>Shared R&amp;R days (★ on calendar)</h2></div><button type="button" class="btn btn-secondary btn-sm" id="open-overlap-modal-2">Edit</button></div>' +
+              (overlaps.length ? (
+                '<div class="grid-3">' +
+                  overlaps.map(function (ov) {
+                    return '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">' + ov.days + (ov.days === 1 ? ' day' : ' days') + ' off together</span><strong>' + fmtDate(ov.start) + (ov.days > 1 ? (' → ' + fmtDate(ov.end)) : '') + '</strong></div>';
+                  }).join("") +
+                '</div>'
+              ) : '<p class="sub-txt">No shared R&amp;R days in the next 90 days.</p>') +
+            '</div>'
+          ) : '') +
           (selFlights.length ? (
             '<div class="tile span-12">' +
               '<div class="tile-head"><div><div class="eyebrow">FLIGHTS ON ' + esc(fmtDate(state.ui.selectedDay).toUpperCase()) + '</div><h2>' + (selFlights.length === 1 ? 'Flight details' : selFlights.length + ' flights on this day') + '</h2></div><span class="badge site">✈ ' + selFlights.length + '</span></div>' +
@@ -2124,26 +2498,39 @@
         var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
         var expSum = state.expenses.reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
         var dedSum = state.expenses.filter(function (e) { return e.deductible !== false; }).reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
-        var estBack = dedSum * (pay.yrGross > 0 ? marginalRate(pay.yrGross) : 0.32);
+        var zoneOffset = Math.max(0, Number(state.pay.zoneOffset) || 0);
+        var estBack = (dedSum * (pay.yrGross > 0 ? marginalRate(pay.yrGross) : 0.32)) + zoneOffset;
 
         return (
           '<div class="tile hero span-12">' +
             '<div class="tile-head">' +
               '<div><div class="eyebrow">TAX TIME</div><h2>EOFY Tax Vault (' + fmtMoney(expSum) + ')</h2>' +
-                (dedSum > 0 ? '<span class="sub-txt" style="font-size:0.78rem;color:var(--green);">Est. tax back: ~' + fmtMoney(estBack) + '</span>' : '') +
+                ((dedSum > 0 || zoneOffset > 0) ? '<span class="sub-txt" style="font-size:0.78rem;color:var(--green);">Est. tax back: ~' + fmtMoney(estBack) + (zoneOffset > 0 ? (' (incl. ' + fmtMoney(zoneOffset) + ' zone offset)') : '') + '</span>' : '') +
               '</div>' +
               (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">Export tax list</button>' : '') +
+            '</div>' +
+            '<div class="chips">' +
+              ATO_PRESETS.map(function (ap, idx) {
+                return '<button type="button" class="chip" data-ato-preset="' + idx + '" style="min-height:38px;padding:0.35rem 0.75rem;font-size:0.78rem;">+ ' + esc(ap.label) + '</button>';
+              }).join("") +
             '</div>' +
             '<form id="exp-form" style="display:grid;gap:0.5rem;">' +
               '<div style="display:grid;grid-template-columns:1fr 6rem;gap:0.45rem;"><input id="ex-t" type="text" placeholder="Item (e.g. Steel-cap boots, airport parking)" required><input id="ex-a" type="number" min="1" placeholder="$" required></div>' +
               '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
-                '<select id="ex-cat" style="flex:1;"><option>PPE &amp; Boots</option><option>Sun Protection</option><option>Tools &amp; Gear</option><option>Travel &amp; Parking</option><option>Union &amp; Licences</option><option>Laundry</option><option>Other</option></select>' +
-                '<label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded" checked> Tax deductible</label>' +
-                '<button type="submit" class="btn btn-primary btn-sm">Add</button>' +
+                '<select id="ex-cat" style="flex:1;min-width:9rem;"><option>PPE &amp; Boots</option><option>Sun Protection</option><option>Tools &amp; Gear</option><option>Travel &amp; Parking</option><option>Union &amp; Licences</option><option>Laundry</option><option>Other</option></select>' +
+                '<label class="btn btn-secondary btn-sm" style="cursor:pointer;min-height:40px;padding:0.4rem 0.7rem;font-size:0.78rem;" id="ex-photo-lbl">' + (_pendingReceiptDataUrl ? '✓ Photo ready' : '📷 Photo') + '<input id="ex-photo" type="file" accept="image/*" hidden></label>' +
+                '<label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded" checked> Tax</label>' +
+                '<button type="submit" class="btn btn-primary btn-sm" style="min-height:40px;">Add</button>' +
               '</div>' +
             '</form>' +
-            (state.expenses.length === 0 ? '<p class="sub-txt">Log boots, PPE, union fees, and airport parking as you buy them—export a clean list for your accountant at tax time.</p>' : state.expenses.map(function (ex) {
-              return '<div class="row-item"><span><strong>' + esc(ex.title) + '</strong> <span class="sub-txt" style="font-size:0.74rem;">· ' + esc(ex.category || "FIFO") + ' · ' + fmtDate(ex.date) + '</span></span><span style="display:flex;gap:0.45rem;align-items:center;">' + (ex.deductible !== false ? '<span class="badge rr">Tax</span>' : '') + '<strong>' + fmtMoney(ex.amount) + '</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="' + esc(ex.id) + '">×</button></span></div>';
+            '<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;padding-top:0.35rem;border-top:1px solid var(--border);">' +
+              '<span class="tile-kicker" style="margin-right:0.2rem;">REMOTE ZONE:</span>' +
+              ZONE_OFFSETS.map(function (z) {
+                return '<button type="button" class="chip' + (zoneOffset === z.val ? ' active' : '') + '" data-zone-offset="' + z.val + '" style="min-height:32px;padding:0.2rem 0.6rem;font-size:0.72rem;">' + esc(z.label) + '</button>';
+              }).join("") +
+            '</div>' +
+            (state.expenses.length === 0 ? '<p class="sub-txt">Tap a preset above or snap a receipt photo — everything stays ready for your accountant at tax time.</p>' : state.expenses.map(function (ex) {
+              return '<div class="row-item"><span><strong>' + esc(ex.title) + '</strong> <span class="sub-txt" style="font-size:0.74rem;">· ' + esc(ex.category || "FIFO") + ' · ' + fmtDate(ex.date) + '</span></span><span style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">' + (ex.hasPhoto ? '<button type="button" class="badge site" data-view-receipt="' + esc(ex.id) + '" style="cursor:pointer;">📷</button>' : '') + (ex.deductible !== false ? '<span class="badge rr">Tax</span>' : '') + '<strong>' + fmtMoney(ex.amount) + '</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="' + esc(ex.id) + '">×</button></span></div>';
             }).join("")) +
           '</div>' +
 
@@ -2437,8 +2824,31 @@
         var pm = e.target.closest("[data-pm]");
         if (pm) { state.pay.mode = pm.getAttribute("data-pm"); save(); render(); return; }
 
+        var atoPr = e.target.closest("[data-ato-preset]");
+        if (atoPr) {
+          var preset = ATO_PRESETS[Number(atoPr.getAttribute("data-ato-preset"))];
+          if (preset) {
+            state.expenses.unshift({ id: uid(), title: preset.title, category: preset.category, deductible: true, amount: preset.amount, date: todayISO() });
+            save(); render(); toast("Added " + preset.title);
+          }
+          return;
+        }
+        var zBtn = e.target.closest("[data-zone-offset]");
+        if (zBtn) {
+          state.pay.zoneOffset = Number(zBtn.getAttribute("data-zone-offset")) || 0;
+          save(); render(); toast(state.pay.zoneOffset ? ("Remote zone offset: $" + state.pay.zoneOffset) : "Zone offset cleared");
+          return;
+        }
+        var vRec = e.target.closest("[data-view-receipt]");
+        if (vRec) { showReceiptModal(vRec.getAttribute("data-view-receipt")); return; }
+
         var de = e.target.closest("[data-del-ex]");
-        if (de) { state.expenses = state.expenses.filter(function(x){return x.id!==de.getAttribute("data-del-ex");}); save(); render(); return; }
+        if (de) {
+          var delId = de.getAttribute("data-del-ex");
+          state.expenses = state.expenses.filter(function(x){return x.id!==delId;});
+          deleteReceiptPhoto(delId);
+          save(); render(); return;
+        }
 
         var cf = e.target.closest("[data-cf]");
         if (cf) { state.ui.checkFilter = cf.getAttribute("data-cf"); render(); return; }
@@ -2540,6 +2950,11 @@
           else if (getLocalSurname()) copyText(getLocalSurname(), "Copied surname — opening Manage Booking");
           return;
         }
+
+        if (e.target.id === "open-webcal-modal") { pushStateNow(); showWebcalModal(); return; }
+        if (e.target.id === "copy-webcal-url") { copyText(e.target.getAttribute("data-url") || liveCalendarUrls().httpsUrl, "Live calendar URL copied"); return; }
+        if (e.target.id === "open-overlap-modal" || e.target.id === "open-overlap-modal-2") { showOverlapModal(); return; }
+        if (e.target.id === "clear-overlap-btn") { state.roster.partnerRoster = null; save(); closeModal(); render(); toast("Roster overlap cleared"); return; }
 
         if (e.target.id === "copy-partner-link") {
           var base = window.location.origin + window.location.pathname;
@@ -2721,24 +3136,7 @@
 
         if (e.target.id === "exit-partner-view") {
           window.location.hash = "";
-          /* Handle OAuth redirect query params */
-      (function () {
-        var qs = new URLSearchParams(window.location.search);
-        var qTab = qs.get("tab");
-        var conn = qs.get("connected");
-        var aErr = qs.get("auth_err");
-        if (qTab === "Flights") state.tab = "Flights";
-        if (conn || aErr || qTab) {
-          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
-        }
-        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
-        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
-        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
-        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
-      })();
-
-      render();
-      refreshAuthStatus();
+          render();
           return;
         }
 
@@ -2888,6 +3286,31 @@
           imgReader.readAsDataURL(file);
           return;
         }
+        if (e.target.id === "ex-photo" && e.target.files[0]) {
+          var pf = e.target.files[0];
+          e.target.value = "";
+          var prd = new FileReader();
+          prd.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+              var maxDim = 1000, w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+                else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+              }
+              var cv = document.createElement("canvas");
+              cv.width = w; cv.height = h;
+              cv.getContext("2d").drawImage(img, 0, 0, w, h);
+              _pendingReceiptDataUrl = cv.toDataURL("image/jpeg", 0.72);
+              var lbl = document.getElementById("ex-photo-lbl");
+              if (lbl) lbl.firstChild.textContent = "✓ Photo ready";
+              toast("Receipt photo attached");
+            };
+            img.src = String(prd.result || "");
+          };
+          prd.readAsDataURL(pf);
+          return;
+        }
         if (e.target.id === "imp-json" && e.target.files[0]) {
           var r2 = new FileReader();
           r2.onload = function () { try { var d = JSON.parse(String(r2.result||"")); if (d && d.roster) { state = d; save(); render(); toast("Backup restored"); } } catch (_) { toast("That file isn't a valid SwingMate backup"); } };
@@ -2945,14 +3368,39 @@
           save(); closeModal(); render(); toast("Camp info saved");
           return;
         }
+        if (e.target.id === "m-overlap-form") {
+          e.preventDefault();
+          var linkTxt = (document.getElementById("ov-link") && document.getElementById("ov-link").value || "").trim();
+          var parsedLink = linkTxt ? parsePartnerShareString(linkTxt) : null;
+          if (parsedLink) {
+            state.roster.partnerRoster = parsedLink;
+          } else {
+            var ovOn = Math.max(1, Number(document.getElementById("ov-on").value) || 8);
+            var ovOff = Math.max(1, Number(document.getElementById("ov-off").value) || 6);
+            state.roster.partnerRoster = {
+              name: (document.getElementById("ov-name").value || "Partner").trim() || "Partner",
+              label: ovOn + "/" + ovOff,
+              onDays: ovOn,
+              offDays: ovOff,
+              startDate: document.getElementById("ov-start").value || todayISO()
+            };
+          }
+          save(); closeModal(); render(); toast("Roster overlap updated");
+          return;
+        }
         if (e.target.id === "exp-form") {
           e.preventDefault();
           var t = document.getElementById("ex-t").value.trim(), a = Number(document.getElementById("ex-a").value) || 0;
           if (!t || a <= 0) return;
           var cat = document.getElementById("ex-cat") ? document.getElementById("ex-cat").value : "Other";
           var ded = document.getElementById("ex-ded") ? document.getElementById("ex-ded").checked : true;
-          state.expenses.unshift({ id: uid(), title: t, category: cat, deductible: ded, amount: a, date: todayISO() });
-          save(); render(); toast("Expense added");
+          var expId = uid();
+          var hasPhoto = !!_pendingReceiptDataUrl;
+          var photoUrl = _pendingReceiptDataUrl;
+          _pendingReceiptDataUrl = "";
+          state.expenses.unshift({ id: expId, title: t, category: cat, deductible: ded, hasPhoto: hasPhoto, amount: a, date: todayISO() });
+          if (hasPhoto) saveReceiptPhoto(expId, photoUrl);
+          save(); render(); toast(hasPhoto ? "Expense + receipt saved" : "Expense added");
           return;
         }
         if (e.target.id === "link-device-form") {

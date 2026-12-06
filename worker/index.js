@@ -30,6 +30,149 @@ function validCode(code) {
   return typeof code === "string" && /^[a-z0-9-]{6,32}$/i.test(code);
 }
 
+function cleanICS(s) {
+  return String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/([,;\\])/g, "\\$1").trim();
+}
+
+function parseISOUTC(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+function toISOUTC(d) {
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+function addDaysUTC(iso, n) {
+  const d = parseISOUTC(iso);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toISOUTC(d);
+}
+
+function formatICSLdt(iso, hhmm) {
+  const d = String(iso || "").replace(/-/g, "");
+  const parts = String(hhmm || "06:00").split(":");
+  const hh = String(Math.max(0, Math.min(23, Number(parts[0]) || 0))).padStart(2, "0");
+  const mm = String(Math.max(0, Math.min(59, Number(parts[1]) || 0))).padStart(2, "0");
+  return `${d}T${hh}${mm}00`;
+}
+
+function addHoursICSLdt(iso, hhmm, addHours) {
+  const d = parseISOUTC(iso);
+  const parts = String(hhmm || "06:00").split(":");
+  const hh = Number(parts[0]);
+  const mm = Number(parts[1]);
+  d.setUTCHours(Number.isFinite(hh) ? hh : 6, Number.isFinite(mm) ? mm : 0, 0, 0);
+  d.setTime(d.getTime() + addHours * 3600000);
+  return `${toISOUTC(d).replace(/-/g, "")}T${String(d.getUTCHours()).padStart(2, "0")}${String(d.getUTCMinutes()).padStart(2, "0")}00`;
+}
+
+export function buildSyncICS(stateDoc, extraFlights = [], origin = "https://fifo.8368872.xyz") {
+  const st = stateDoc?.state || {};
+  const roster = st.roster || {};
+  const siteSuffix = roster.siteName ? ` · ${roster.siteName}` : "";
+  const calName = roster.siteName ? `SwingMate (${roster.siteName})` : "SwingMate Roster";
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//SwingMate//LiveCalendar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${cleanICS(calName)}`,
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+    "X-PUBLISHED-TTL:PT1H"
+  ];
+
+  // Perth (+08:00) current date baseline
+  const perthNow = new Date(Date.now() + 8 * 3600000);
+  const todayPerth = toISOUTC(perthNow);
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(roster.startDate || "") ? roster.startDate : todayPerth;
+
+  const customBlocks = Array.isArray(roster.customBlocks) && roster.customBlocks.length >= 2
+    ? roster.customBlocks.filter(b => Number(b?.days) > 0)
+    : null;
+  const blocks = customBlocks && customBlocks.length >= 2
+    ? customBlocks.map(b => ({ type: b.type === "night" ? "night" : b.type === "off" ? "off" : "day", days: Number(b.days) }))
+    : [
+        { type: "day", days: Math.max(1, Number(roster.onDays) || 14) },
+        { type: "off", days: Math.max(1, Number(roster.offDays) || 7) }
+      ];
+  const cyc = blocks.reduce((a, b) => a + b.days, 0);
+  const diffDays = Math.round((parseISOUTC(todayPerth) - parseISOUTC(startDate)) / 86400000);
+  const mod = ((diffDays % cyc) + cyc) % cyc;
+  const cycle0Start = addDaysUTC(todayPerth, -mod);
+
+  for (let c = 0; c < 12; c++) {
+    let cursor = addDaysUTC(cycle0Start, c * cyc);
+    for (let bi = 0; bi < blocks.length; bi++) {
+      const blk = blocks[bi];
+      const endExcl = addDaysUTC(cursor, blk.days);
+      const summary = blk.type === "off"
+        ? "R&R"
+        : blk.type === "night"
+        ? `Night Shift${siteSuffix}`
+        : (customBlocks ? `Day Shift${siteSuffix}` : `On Site${siteSuffix}`);
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:roster-${c}-${bi}-${cursor}@swingmate`,
+        `DTSTART;VALUE=DATE:${cursor.replace(/-/g, "")}`,
+        `DTEND;VALUE=DATE:${endExcl.replace(/-/g, "")}`,
+        `SUMMARY:${cleanICS(summary)}`,
+        "END:VEVENT"
+      );
+      cursor = endExcl;
+    }
+  }
+
+  const seen = new Set();
+  const mergedFlights = [];
+  for (const f of [...(Array.isArray(st.flights) ? st.flights : []), ...(Array.isArray(extraFlights) ? extraFlights : [])]) {
+    if (!f || !f.departureDate) continue;
+    const dedup = `${(f.number || "").toUpperCase()}|${f.departureDate}|${(f.origin || "").toUpperCase()}`;
+    if (seen.has(dedup)) continue;
+    seen.add(dedup);
+    mergedFlights.push(f);
+  }
+
+  mergedFlights.forEach((f, idx) => {
+    const depTime = f.departureTime || "06:00";
+    const dtStart = formatICSLdt(f.departureDate, depTime);
+    let dtEnd;
+    if (f.arrivalTime) {
+      const arrDate = f.arrivalDate || f.departureDate;
+      dtEnd = formatICSLdt(arrDate, f.arrivalTime);
+      if (dtEnd <= dtStart) {
+        dtEnd = !f.arrivalDate ? formatICSLdt(addDaysUTC(f.departureDate, 1), f.arrivalTime) : addHoursICSLdt(f.departureDate, depTime, 2);
+      }
+    } else {
+      dtEnd = addHoursICSLdt(f.departureDate, depTime, 2);
+    }
+    const route = `${f.origin || ""}→${f.destination || ""}`;
+    const summary = `✈ ${f.number || "Flight"}${route !== "→" ? ` ${route}` : ""}${f.seat ? ` · Seat ${f.seat}` : ""}`;
+    const desc = [
+      f.airline || "FIFO",
+      f.direction === "out" ? "Fly home" : "Fly in",
+      f.pnr ? `Booking ref: ${f.pnr}` : "",
+      f.seat ? `Seat: ${f.seat}` : ""
+    ].filter(Boolean).join(" · ");
+    const grabUrl = `${origin}/?tab=Flights&grab=${encodeURIComponent(f.id || "")}&num=${encodeURIComponent(f.number || "")}&date=${encodeURIComponent(f.departureDate || "")}`;
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:flight-${cleanICS(f.id || idx)}@swingmate`,
+      `DTSTART:${dtStart}`,
+      `DTEND:${dtEnd}`,
+      `SUMMARY:${cleanICS(summary)}`,
+      `DESCRIPTION:${cleanICS(desc)}`,
+      `URL;VALUE=URI:${grabUrl}`,
+      "END:VEVENT"
+    );
+  });
+
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
+
 async function readBoundedText(stream, maxBytes) {
   if (!stream) return "";
   const reader = stream.getReader();
@@ -893,6 +1036,27 @@ export default {
       }
       if (!flight) return json({ error: "Could not read a flight from that screenshot" }, 422);
       return json({ flight });
+    }
+
+    // Live Calendar Subscription: GET /api/ics/:syncCode(.ics)
+    const mIcs = url.pathname.match(/^\/api\/ics\/([a-z0-9-]{6,32})(?:\.ics)?$/i);
+    if (mIcs && request.method === "GET") {
+      if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
+      const code = mIcs[1].toLowerCase();
+      const [stateDoc, extraFlights] = await Promise.all([
+        env.SWINGMATE_KV.get(`state:${code}`, "json"),
+        env.SWINGMATE_KV.get(`flights:${code}`, "json")
+      ]);
+      const icsBody = buildSyncICS(stateDoc, extraFlights || [], url.origin);
+      return new Response(icsBody, {
+        status: 200,
+        headers: {
+          "content-type": "text/calendar; charset=utf-8",
+          "content-disposition": `inline; filename="swingmate-${code}.ics"`,
+          "cache-control": "no-store, max-age=0",
+          "access-control-allow-origin": "*"
+        }
+      });
     }
 
     // Silent Auto-Sync: GET/PUT /api/state/:syncCode
