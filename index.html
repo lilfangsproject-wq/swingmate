@@ -724,6 +724,57 @@
         );
       }
 
+      var FIFO_AIRPORTS = {
+        KTA: "Karratha", PHE: "Port Hedland", ZNE: "Newman", PBO: "Paraburdoo",
+        BME: "Broome", KGI: "Kalgoorlie", LEA: "Learmonth", KNX: "Kununurra",
+        GTE: "Groote Eylandt", ISA: "Mount Isa", MKY: "Mackay", TSV: "Townsville",
+        ROK: "Rockhampton", DRW: "Darwin", PER: "Perth"
+      };
+
+      function autoConfigureFromFlights(flights) {
+        if (!Array.isArray(flights) || flights.length === 0) return false;
+        var sorted = flights.slice().sort(function (a, b) { return (a.departureDate || "").localeCompare(b.departureDate || ""); });
+        var flyIn = sorted.find(function (f) { return f.direction === "in"; }) || sorted[0];
+        var flyOut = sorted.find(function (f) { return f.direction === "out" && f.departureDate >= flyIn.departureDate; });
+        var changed = false;
+
+        if (flyIn.origin && flyIn.origin.length === 3) { state.roster.homeAirport = flyIn.origin; changed = true; }
+        if (flyIn.destination && flyIn.destination.length === 3 && flyIn.destination !== "SITE") {
+          state.roster.siteAirport = flyIn.destination;
+          if (!state.roster.siteName && FIFO_AIRPORTS[flyIn.destination]) state.roster.siteName = FIFO_AIRPORTS[flyIn.destination];
+          changed = true;
+        }
+        if (flyIn.departureDate) {
+          state.roster.startDate = flyIn.departureDate;
+          changed = true;
+        }
+        if (flyIn && flyOut && flyIn.departureDate && flyOut.departureDate) {
+          var onSpan = Math.round((parseISO(flyOut.departureDate) - parseISO(flyIn.departureDate)) / 86400000) + 1;
+          if (onSpan >= 5 && onSpan <= 30) {
+            state.roster.onDays = onSpan;
+            // Find next fly-in after fly-out to infer exact R&R days
+            var nextIn = sorted.find(function (f) { return f.direction === "in" && f.departureDate > flyOut.departureDate; });
+            if (nextIn) {
+              var offSpan = Math.round((parseISO(nextIn.departureDate) - parseISO(flyOut.departureDate)) / 86400000) - 1;
+              if (offSpan >= 3 && offSpan <= 30) state.roster.offDays = offSpan;
+            } else if (onSpan === 8) {
+              state.roster.offDays = 6;
+            } else if (onSpan === 14) {
+              state.roster.offDays = 7;
+            } else if (onSpan === 7) {
+              state.roster.offDays = 7;
+            }
+            state.roster.label = state.roster.onDays + "/" + state.roster.offDays;
+            changed = true;
+          }
+        }
+        if (changed) {
+          state.setupDone = true;
+          save();
+        }
+        return changed;
+      }
+
       function uid() { return Math.random().toString(36).slice(2, 9); }
       function genSyncCode() {
         var bytes = new Uint8Array(5);
@@ -1298,74 +1349,48 @@
           { l: "4/2", sub: "28 on / 14 off", on: 28, off: 14 },
           { l: "7/7", sub: "7 on / 7 off", on: 7, off: 7 }
         ];
-        var dots = '<div class="onb-dots" aria-label="Step ' + step + ' of 3">' +
-          [1, 2, 3].map(function (n) { return '<span class="onb-dot' + (n <= step ? ' active' : '') + '"></span>'; }).join("") +
-        '</div>';
 
         if (step === 1) {
-          return '<div class="onb-wrap">' + dots +
-            '<div class="tile hero" style="padding:1.5rem;gap:1.1rem;">' +
+          return '<div class="onb-wrap">' +
+            '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
               '<div style="display:flex;align-items:center;gap:0.85rem;">' +
                 '<div class="brand-mark" style="width:3rem;height:3rem;border-radius:0.9rem;" aria-hidden="true">' +
                   '<svg width="24" height="24" viewBox="0 0 192 192" fill="none"><path d="M32 140 80 52l31 49 18-29 34 68H32Z" stroke="currentColor" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
                 '</div>' +
-                '<div><div class="eyebrow" style="margin:0;">WELCOME TO SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">Your FIFO life, sorted in 20 seconds</h2></div>' +
+                '<div><div class="eyebrow" style="margin:0;">SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">1-tap automatic setup</h2></div>' +
               '</div>' +
-              '<p class="sub-txt">No accounts, no ads, and works offline in camp or on the plane.</p>' +
-              '<div style="display:grid;gap:0.65rem;">' +
-                '<div class="onb-perk"><div class="onb-icon">🗓️</div><div><strong>Live countdown to R&amp;R</strong><p class="sub-txt">See days left on site, WA public holidays, and how to stack leave for 28 days off.</p></div></div>' +
-                '<div class="onb-perk"><div class="onb-icon">✈️</div><div><strong>Automatic flights &amp; seat alerts</strong><p class="sub-txt">Link Outlook once (or upload a screenshot) and get pinged when Qantas seats open 80 hours out.</p></div></div>' +
-                '<div class="onb-perk"><div class="onb-icon">💰</div><div><strong>Take-home pay &amp; tax receipts</strong><p class="sub-txt">Know your real swing pay, super, and log boots/PPE for tax time.</p></div></div>' +
-              '</div>' +
-              '<button type="button" class="btn btn-primary" style="width:100%;" data-onb-go="2">Get started →</button>' +
-              '<button type="button" class="btn btn-ghost" style="width:100%;color:var(--muted);" id="onb-skip">Skip setup for now</button>' +
-            '</div>' +
-          '</div>';
-        }
-
-        if (step === 2) {
-          return '<div class="onb-wrap">' + dots +
-            '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
-              '<div><div class="eyebrow">STEP 2 OF 3</div><h2 style="font-size:1.3rem;">What roster are you on?</h2></div>' +
-              '<p class="sub-txt">Tap your swing below — you can change this anytime.</p>' +
-              '<div class="grid-2">' +
-                presets.map(function (p) {
-                  var act = Number(state.roster.onDays) === p.on && Number(state.roster.offDays) === p.off;
-                  return '<button type="button" class="theme-card' + (act ? ' active' : '') + '" data-onb-preset="' + p.on + ',' + p.off + ',' + p.l + '" style="flex-direction:column;align-items:flex-start;gap:0.15rem;min-height:56px;">' +
-                    '<strong style="font-size:1rem;">' + p.l + ' Roster</strong>' +
-                    '<span class="sub-txt" style="font-size:0.75rem;">' + p.sub + '</span>' +
-                  '</button>';
-                }).join("") +
-              '</div>' +
-              '<div class="grid-2">' +
-                '<div class="field"><label for="onb-on">Or type work days</label><input id="onb-on" type="number" min="1" max="90" value="' + esc(state.roster.onDays) + '"></div>' +
-                '<div class="field"><label for="onb-off">R&amp;R days</label><input id="onb-off" type="number" min="1" max="90" value="' + esc(state.roster.offDays) + '"></div>' +
-              '</div>' +
-              '<div class="field"><label for="onb-start">When did (or does) this swing start?</label><input id="onb-start" type="date" value="' + esc(state.roster.startDate) + '"></div>' +
-              '<div class="field"><label for="onb-site">Site or mine name (optional)</label><input id="onb-site" type="text" placeholder="e.g. Karratha, Newman, Pilbara" value="' + esc(state.roster.siteName) + '"></div>' +
-              '<div style="display:flex;gap:0.6rem;">' +
-                '<button type="button" class="btn btn-secondary" data-onb-go="1">← Back</button>' +
-                '<button type="button" class="btn btn-primary" style="flex:1;" data-onb-go="3">Next →</button>' +
+              '<p class="sub-txt">Connect your Outlook / Hotmail once and SwingMate automatically grabs your flights, works out your swing dates, and sets up Qantas 80-hour seat alerts.</p>' +
+              '<button type="button" class="btn btn-primary" style="width:100%;" id="onb-connect-ms">✨ Connect Outlook / Hotmail (Auto Setup)</button>' +
+              '<label class="btn btn-secondary" style="width:100%;cursor:pointer;">📸 Upload a flight screenshot instead<input id="onb-shot-in" type="file" accept="image/*" hidden></label>' +
+              '<div style="display:grid;gap:0.45rem;padding-top:0.35rem;border-top:1px solid var(--border);">' +
+                '<button type="button" class="btn btn-ghost" style="width:100%;" data-onb-go="2">Or pick my roster manually →</button>' +
+                '<button type="button" class="btn btn-ghost" style="width:100%;color:var(--dim);" id="onb-skip">Skip &amp; open app</button>' +
               '</div>' +
             '</div>' +
           '</div>';
         }
 
-        var sp = state.seatPref || { position: "Window", zone: "Front" };
-        return '<div class="onb-wrap">' + dots +
+        return '<div class="onb-wrap">' +
           '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
-            '<div><div class="eyebrow">STEP 3 OF 3</div><h2 style="font-size:1.3rem;">Flights &amp; your usual seat</h2></div>' +
-            '<p class="sub-txt">Pick your usual seat for 80-hour Qantas alerts. You can link Outlook now or do it later in Flights.</p>' +
-            '<div class="field"><label>Usual seat position</label><div class="chips">' +
-              ["Window", "Aisle", "Any"].map(function (p) { return '<button type="button" class="chip' + (sp.position === p ? ' active' : '') + '" data-seat-pos="' + p + '">' + p + '</button>'; }).join("") +
-            '</div></div>' +
-            '<div class="field"><label>Plane section</label><div class="chips">' +
-              ["Front", "Exit Row", "Back"].map(function (z) { return '<button type="button" class="chip' + (sp.zone === z ? ' active' : '') + '" data-seat-zone="' + z + '">' + z + '</button>'; }).join("") +
-            '</div></div>' +
-            '<button type="button" class="btn btn-secondary" style="width:100%;" id="onb-connect-ms">Connect Outlook / Hotmail (auto-import flights)</button>' +
+            '<div><div class="eyebrow">MANUAL ROSTER</div><h2 style="font-size:1.3rem;">Pick your swing</h2></div>' +
+            '<div class="grid-2">' +
+              presets.map(function (p) {
+                var act = Number(state.roster.onDays) === p.on && Number(state.roster.offDays) === p.off;
+                return '<button type="button" class="theme-card' + (act ? ' active' : '') + '" data-onb-preset="' + p.on + ',' + p.off + ',' + p.l + '" style="flex-direction:column;align-items:flex-start;gap:0.15rem;min-height:56px;">' +
+                  '<strong style="font-size:1rem;">' + p.l + ' Roster</strong>' +
+                  '<span class="sub-txt" style="font-size:0.75rem;">' + p.sub + '</span>' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+            '<div class="grid-2">' +
+              '<div class="field"><label for="onb-on">Work days</label><input id="onb-on" type="number" min="1" max="90" value="' + esc(state.roster.onDays) + '"></div>' +
+              '<div class="field"><label for="onb-off">R&amp;R days</label><input id="onb-off" type="number" min="1" max="90" value="' + esc(state.roster.offDays) + '"></div>' +
+            '</div>' +
+            '<div class="field"><label for="onb-start">Swing start date</label><input id="onb-start" type="date" value="' + esc(state.roster.startDate) + '"></div>' +
+            '<div class="field"><label for="onb-site">Site name (optional)</label><input id="onb-site" type="text" placeholder="e.g. Karratha, Newman, Pilbara" value="' + esc(state.roster.siteName) + '"></div>' +
             '<div style="display:flex;gap:0.6rem;">' +
-              '<button type="button" class="btn btn-secondary" data-onb-go="2">← Back</button>' +
-              '<button type="button" class="btn btn-primary" style="flex:1;" id="onb-finish">Open my SwingMate ✓</button>' +
+              '<button type="button" class="btn btn-secondary" data-onb-go="1">← Back</button>' +
+              '<button type="button" class="btn btn-primary" style="flex:1;" id="onb-finish">Done · Open app ✓</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -2185,6 +2210,35 @@
         if (e.target.id === "p-tax") { state.pay.estimateTax = e.target.checked; save(); render(); return; }
         var ck = e.target.getAttribute("data-ck");
         if (ck) { var it = state.checklist.find(function(x){return x.id===ck;}); if (it) it.done = e.target.checked; save(); render(); return; }
+        if (e.target.id === "onb-shot-in" && e.target.files[0]) {
+          var f0 = e.target.files[0];
+          toast("Reading your flight screenshot…");
+          var rd = new FileReader();
+          rd.onload = function () {
+            fetch("./api/parse-screenshot", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ imageDataUrl: String(rd.result || "") })
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d && d.flight) {
+                  state.flights.push(d.flight);
+                  autoConfigureFromFlights(state.flights);
+                  state.setupDone = true;
+                  state.tab = "Today";
+                  save(); render();
+                  toast("All set! Imported " + d.flight.number + " & set your swing");
+                } else {
+                  toast("Couldn't read that screenshot — try another or Connect Outlook");
+                }
+              })
+              .catch(function () { toast("Couldn't read screenshot right now"); });
+          };
+          rd.readAsDataURL(f0);
+          e.target.value = "";
+          return;
+        }
         if (e.target.id === "eml-in" && e.target.files[0]) {
           var fn = (e.target.files[0].name || "").toLowerCase();
           var r = new FileReader();
