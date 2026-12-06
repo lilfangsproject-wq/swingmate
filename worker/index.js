@@ -381,7 +381,7 @@ function extractGmailParts(payload, out = []) {
 async function syncProviderForUser(provider, syncCode, accessToken, env) {
   const allFound = [];
   if (provider === "google") {
-    const q = '(Qantas OR Virgin OR Alliance OR "Network Aviation" OR CTM OR FCM) (flight OR booking OR itinerary OR confirmation) newer_than:14d';
+    const q = '(Qantas OR Virgin OR Alliance OR "Network Aviation" OR CTM OR FCM) (flight OR booking OR itinerary OR confirmation) newer_than:90d';
     const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}&maxResults=15`;
     const listRes = await fetch(listUrl, {
       headers: { Authorization: `Bearer ${accessToken}` }
@@ -406,15 +406,29 @@ async function syncProviderForUser(provider, syncCode, accessToken, env) {
       }
     }
   } else if (provider === "microsoft") {
-    const search = '"(Qantas OR Virgin OR Alliance OR Network Aviation OR CTM OR FCM) AND (flight OR booking OR itinerary)"';
-    const url = `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(search)}&$top=15&$select=subject,receivedDateTime,body`;
-    const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}` }
-    });
-    if (!res.ok) return 0;
-    const data = await res.json();
-    const cutoff = Date.now() - 14 * 86400000;
-    const msgs = Array.isArray(data.value) ? data.value : [];
+    const seenIds = new Set();
+    const msgs = [];
+    const endpoints = [
+      "https://graph.microsoft.com/v1.0/me/messages?$top=40&$orderby=receivedDateTime%20desc&$select=id,subject,receivedDateTime,body",
+      "https://graph.microsoft.com/v1.0/me/messages?$search=%22Qantas%22&$top=20&$select=id,subject,receivedDateTime,body",
+      "https://graph.microsoft.com/v1.0/me/messages?$search=%22flight%22&$top=20&$select=id,subject,receivedDateTime,body"
+    ];
+    for (const ep of endpoints) {
+      try {
+        const res = await fetch(ep, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!res.ok) continue;
+        const data = await res.json();
+        for (const m of (Array.isArray(data.value) ? data.value : [])) {
+          if (m.id && !seenIds.has(m.id)) {
+            seenIds.add(m.id);
+            msgs.push(m);
+          }
+        }
+      } catch {}
+    }
+    const cutoff = Date.now() - 90 * 86400000;
     for (const m of msgs) {
       if (m.receivedDateTime && Date.parse(m.receivedDateTime) < cutoff) continue;
       const parsed = extractFlightsFromText(`${m.subject || ""}\n${m.body?.content || ""}`);
@@ -939,11 +953,30 @@ export default {
       }
     }
 
-    // GET / DELETE /api/flights/:code -> return/clear auto-imported flights
+    // GET / DELETE /api/flights/:code -> trigger live OAuth inbox check + return flights
     const mGet = url.pathname.match(/^\/api\/flights\/([a-z0-9-]{6,32})$/i);
     if (mGet && request.method === "GET") {
       if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
       const code = mGet[1].toLowerCase();
+      for (const prov of ["microsoft", "google"]) {
+        const key = `oauth:${prov}:${code}`;
+        const rec = await env.SWINGMATE_KV.get(key, "json");
+        if (!rec?.encRefresh) continue;
+        try {
+          const refreshTok = await decryptSecret(rec.encRefresh, env);
+          if (!refreshTok) continue;
+          const tokData = await refreshAccessToken(prov, refreshTok, env);
+          if (tokData.access_token) {
+            if (tokData.refresh_token && tokData.refresh_token !== refreshTok) {
+              rec.encRefresh = await encryptSecret(tokData.refresh_token, env);
+              await env.SWINGMATE_KV.put(key, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 365 });
+            }
+            await syncProviderForUser(prov, code, tokData.access_token, env);
+          }
+        } catch (err) {
+          console.error(JSON.stringify({ event: "live_sync_error", prov, code, error: String(err) }));
+        }
+      }
       const flights = (await env.SWINGMATE_KV.get(`flights:${code}`, "json")) || [];
       return json({ flights });
     }
