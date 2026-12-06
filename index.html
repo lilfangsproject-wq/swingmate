@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SwingMate">
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=3">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=4">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -811,7 +811,7 @@
     <aside>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-<img src="./icon-192.png" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
+<img src="./icon-192.png?v=4" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
         </div>
         <div>
           <div class="brand-name">SwingMate</div>
@@ -1595,7 +1595,7 @@
             '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
               '<div style="display:flex;align-items:center;gap:0.85rem;">' +
                 '<div class="brand-mark" style="width:3rem;height:3rem;border-radius:0.9rem;" aria-hidden="true">' +
-                  '<img src="./icon-192.png" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">' +
+                  '<img src="./icon-192.png?v=4" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">' +
                 '</div>' +
                 '<div><div class="eyebrow" style="margin:0;">WELCOME TO SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">Your FIFO life, sorted fast</h2></div>' +
               '</div>' +
@@ -1798,6 +1798,19 @@
 
         return (
           '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>' + esc(mName) + '</h2><div style="display:flex;gap:0.35rem;"><button type="button" class="btn btn-secondary btn-sm" id="c-prev">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next">→</button></div></div>' +
+            '<div class="cal-grid">' + cells + '</div>' +
+            (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
+            '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
+              '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + (si.onSite ? "On Site (Day "+si.day+")" : "R&amp;R (Day "+si.day+")") + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
+              '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Add swings to iPhone Calendar</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Roster pattern</h2><span class="badge site">' + state.roster.onDays + ' on / ' + state.roster.offDays + ' off</span></div>' +
             '<div class="chips">' + presets.map(function(p){
               var act = Number(state.roster.onDays)===p.on && Number(state.roster.offDays)===p.off;
@@ -1832,19 +1845,6 @@
                 '<input id="cb-days" type="number" min="1" max="60" value="7" placeholder="Days" required>' +
                 '<button type="submit" class="btn btn-secondary btn-sm">+ Add block</button>' +
               '</form>' +
-            '</div>' +
-          '</div>' +
-          '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>' + esc(mName) + '</h2><div style="display:flex;gap:0.35rem;"><button type="button" class="btn btn-secondary btn-sm" id="c-prev">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next">→</button></div></div>' +
-            '<div class="cal-grid">' + cells + '</div>' +
-            (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
-            '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
-              '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + (si.onSite ? "On Site (Day "+si.day+")" : "R&amp;R (Day "+si.day+")") + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
-              '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
-                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Add swings to iPhone Calendar</button>' +
-              '</div>' +
             '</div>' +
           '</div>'
         );
