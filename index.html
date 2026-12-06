@@ -637,6 +637,88 @@
       flex-shrink: 0;
     }
 
+
+    [data-theme="iron"] {
+      color-scheme: dark;
+      --bg: #0c0a0a;
+      --bg-mesh: radial-gradient(60% 40% at 50% -5%, rgba(239, 68, 68, 0.14), transparent 70%);
+      --card: #151111;
+      --card-2: #1c1616;
+      --card-inner: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(249, 115, 22, 0.42);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --text: #fafaf9;
+      --muted: #a8a29e;
+      --dim: #78716c;
+      --accent: #fb923c;
+      --accent-strong: #ea580c;
+      --accent-text: #1c0802;
+      --input-bg: #0e0b0b;
+    }
+
+    [data-theme="cyan"] {
+      color-scheme: dark;
+      --bg: #060b0f;
+      --bg-mesh: radial-gradient(60% 40% at 50% -5%, rgba(6, 182, 212, 0.15), transparent 70%);
+      --card: #0d151c;
+      --card-2: #121e28;
+      --card-inner: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(34, 211, 238, 0.4);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --text: #ecfeff;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #22d3ee;
+      --accent-strong: #06b6d4;
+      --accent-text: #041920;
+      --input-bg: #080f14;
+    }
+
+    [data-theme="hivis"] {
+      color-scheme: dark;
+      --bg: #090a07;
+      --bg-mesh: radial-gradient(60% 40% at 50% -5%, rgba(163, 230, 53, 0.13), transparent 70%);
+      --card: #12140f;
+      --card-2: #181b14;
+      --card-inner: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(163, 230, 53, 0.42);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --text: #f7fee7;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #bef264;
+      --accent-strong: #a3e635;
+      --accent-text: #0f1702;
+      --input-bg: #0b0d09;
+    }
+
+    [data-theme="copper"] {
+      color-scheme: dark;
+      --bg: #0e0a0d;
+      --bg-mesh: radial-gradient(60% 40% at 50% -5%, rgba(251, 113, 133, 0.14), transparent 70%);
+      --card: #171216;
+      --card-2: #20181e;
+      --card-inner: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(251, 113, 133, 0.4);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --text: #fff1f2;
+      --muted: #a8a29e;
+      --dim: #78716c;
+      --accent: #fda4af;
+      --accent-strong: #fb7185;
+      --accent-text: #1f050a;
+      --input-bg: #100c0f;
+    }
+
+    .cal-day.night {
+      background: rgba(139, 92, 246, 0.14);
+      border-color: rgba(167, 139, 250, 0.34);
+    }
+
   </style>
 </head>
 <body>
@@ -811,7 +893,8 @@
             siteAirport: "",
             campName: "",
             roomNumber: "",
-            shuttleTime: ""
+            shuttleTime: "",
+            customBlocks: []
           },
           pay: {
             mode: "hourly",
@@ -920,19 +1003,54 @@
       }
 
       function dayInfo(iso) {
+        var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
+          ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
+          : null;
+        if (blocks && blocks.length >= 2) {
+          var cyc = blocks.reduce(function (a, b) { return a + Number(b.days); }, 0);
+          var diff = Math.round((parseISO(iso) - parseISO(state.roster.startDate)) / 86400000);
+          var mod = ((diff % cyc) + cyc) % cyc;
+          var acc = 0;
+          for (var i = 0; i < blocks.length; i++) {
+            var len = Number(blocks[i].days);
+            if (mod < acc + len) {
+              var t = blocks[i].type; // "day", "night", "off"
+              var onSite = t !== "off";
+              var dayInBlock = (mod - acc) + 1;
+              // Calculate days left until next onSite <-> off flip
+              var left = len - (mod - acc);
+              var j = (i + 1) % blocks.length;
+              while (j !== i && ((blocks[j].type !== "off") === onSite)) {
+                left += Number(blocks[j].days);
+                j = (j + 1) % blocks.length;
+              }
+              return {
+                onSite: onSite,
+                shiftType: t,
+                mod: mod,
+                day: dayInBlock,
+                len: len,
+                left: left,
+                nextISO: addDays(iso, left)
+              };
+            }
+            acc += len;
+          }
+        }
         var on = Math.max(1, Number(state.roster.onDays) || 14);
         var off = Math.max(1, Number(state.roster.offDays) || 7);
-        var cyc = on + off;
-        var diff = Math.round((parseISO(iso) - parseISO(state.roster.startDate)) / 86400000);
-        var mod = ((diff % cyc) + cyc) % cyc;
-        var onSite = mod < on;
+        var cyc2 = on + off;
+        var diff2 = Math.round((parseISO(iso) - parseISO(state.roster.startDate)) / 86400000);
+        var mod2 = ((diff2 % cyc2) + cyc2) % cyc2;
+        var onSite2 = mod2 < on;
         return {
-          onSite: onSite,
-          mod: mod,
-          day: onSite ? mod + 1 : (mod - on) + 1,
-          len: onSite ? on : off,
-          left: onSite ? (on - mod) : (cyc - mod),
-          nextISO: addDays(iso, onSite ? (on - mod) : (cyc - mod))
+          onSite: onSite2,
+          shiftType: onSite2 ? "day" : "off",
+          mod: mod2,
+          day: onSite2 ? mod2 + 1 : (mod2 - on) + 1,
+          len: onSite2 ? on : off,
+          left: onSite2 ? (on - mod2) : (cyc2 - mod2),
+          nextISO: addDays(iso, onSite2 ? (on - mod2) : (cyc2 - mod2))
         };
       }
 
@@ -1301,7 +1419,7 @@
       function applyTheme() {
         var th = state.theme || "oled";
         document.documentElement.setAttribute("data-theme", th);
-        var cols = { pilbara: "#0b0c0f", oled: "#000000", midnight: "#090e17", daylight: "#f2f3f5" };
+        var cols = { oled: "#000000", pilbara: "#0b0c0f", iron: "#0c0a0a", cyan: "#060b0f", hivis: "#090a07", copper: "#0e0a0d", midnight: "#090e17", daylight: "#f2f3f5" };
         var m = document.getElementById("meta-theme-color");
         if (m) m.setAttribute("content", cols[th] || "#000000");
       }
@@ -1557,8 +1675,8 @@
           var hol = getWAHoliday(iso);
           var onSiteHol = hol && inf.onSite;
           if (onSiteHol) onSiteHols.push({ day: d, name: hol });
-          var cls = "cal-day " + (inf.onSite ? "site" : "rr") + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
-          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.onSite ? "D"+inf.day : "R&R") + '</span>' + (fMap[iso] ? '<span class="cal-dot"></span>' : '') + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
+          var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
+          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + (fMap[iso] ? '<span class="cal-dot"></span>' : '') + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay);
         var selHol = getWAHoliday(state.ui.selectedDay);
@@ -1574,6 +1692,31 @@
               '<div class="field"><label for="r-on">Work days</label><input id="r-on" type="number" min="1" max="90" value="'+esc(state.roster.onDays)+'"></div>' +
               '<div class="field"><label for="r-off">R&amp;R days</label><input id="r-off" type="number" min="1" max="90" value="'+esc(state.roster.offDays)+'"></div>' +
               '<div class="field"><label for="r-start">Swing start</label><input id="r-start" type="date" value="'+esc(state.roster.startDate)+'"></div>' +
+            '</div>' +
+            '<div style="padding-top:0.75rem;border-top:1px solid var(--border);display:grid;gap:0.65rem;">' +
+              '<div class="tile-head"><span class="tile-kicker">CUSTOM MULTI-BLOCK PATTERN (E.G. DAYS + NIGHTS + R&amp;R)</span>' +
+                (Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2 ? '<button type="button" class="btn btn-danger btn-sm" id="clear-custom-blocks">Use simple roster</button>' : '') +
+              '</div>' +
+              '<div class="chips">' +
+                '<button type="button" class="chip" data-cb-preset="4D/4N/6">4D · 4N · 6 off</button>' +
+                '<button type="button" class="chip" data-cb-preset="7D/7N/7">7D · 7N · 7 off</button>' +
+                '<button type="button" class="chip" data-cb-preset="7D/7N/14">7D · 7N · 14 off</button>' +
+                '<button type="button" class="chip" data-cb-preset="2/1+2/2">2/1 then 2/2</button>' +
+              '</div>' +
+              (Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length > 0 ? (
+                '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' +
+                  state.roster.customBlocks.map(function (b, idx) {
+                    var lbl = (b.type === "night" ? "Night" : b.type === "off" ? "R&R" : "Day") + " (" + b.days + "d)";
+                    var clsB = b.type === "off" ? "rr" : "site";
+                    return '<span class="badge ' + clsB + '" style="gap:0.4rem;padding:0.35rem 0.65rem;">' + lbl + ' <button type="button" data-del-cb="' + idx + '" style="color:inherit;font-weight:800;padding:0 2px;">×</button></span>';
+                  }).join("") +
+                '</div>'
+              ) : '') +
+              '<form id="cb-form" style="display:grid;grid-template-columns:1fr 5.5rem auto;gap:0.45rem;">' +
+                '<select id="cb-type"><option value="day">Day shift</option><option value="night">Night shift</option><option value="off">R&amp;R (off)</option></select>' +
+                '<input id="cb-days" type="number" min="1" max="60" value="7" placeholder="Days" required>' +
+                '<button type="submit" class="btn btn-secondary btn-sm">+ Add block</button>' +
+              '</form>' +
             '</div>' +
           '</div>' +
           '<div class="tile span-12">' +
@@ -1759,6 +1902,10 @@
         var themes = [
           { id:"oled", n:"Stealth OLED", d:"Pure black & emerald", sw:"linear-gradient(135deg,#000000 55%,#10b981 55%)" },
           { id:"pilbara", n:"Pilbara Amber", d:"Obsidian & hi-vis gold", sw:"linear-gradient(135deg,#13151a 55%,#f59e0b 55%)" },
+          { id:"iron", n:"Iron Ore", d:"Charcoal & Pilbara rust", sw:"linear-gradient(135deg,#151111 55%,#ea580c 55%)" },
+          { id:"cyan", n:"Cyan Pulse", d:"Graphite & electric cyan", sw:"linear-gradient(135deg,#0d151c 55%,#06b6d4 55%)" },
+          { id:"hivis", n:"Hi-Vis Lime", d:"Matte black & safety lime", sw:"linear-gradient(135deg,#12140f 55%,#a3e635 55%)" },
+          { id:"copper", n:"Sunset Copper", d:"Warm dark & rose copper", sw:"linear-gradient(135deg,#171216 55%,#fb7185 55%)" },
           { id:"midnight", n:"Midnight Blue", d:"Deep navy & sky", sw:"linear-gradient(135deg,#090e17 55%,#288cff 55%)" },
           { id:"daylight", n:"Daylight", d:"Clean light mode", sw:"linear-gradient(135deg,#f2f3f5 55%,#d97706 55%)" }
         ];
@@ -1878,7 +2025,7 @@
         if (tb) { state.tab = tb.getAttribute("data-tab"); state.setupDone = true; save(); render(); window.scrollTo(0,0); return; }
 
         if (e.target.closest("#cycle-theme-btn")) {
-          var order = ["oled", "pilbara", "midnight", "daylight"];
+          var order = ["oled", "pilbara", "iron", "cyan", "hivis", "copper", "midnight", "daylight"];
           state.theme = order[(order.indexOf(state.theme || "oled") + 1) % order.length];
           save(); render(); toast("Theme: " + state.theme); return;
         }
@@ -1908,8 +2055,41 @@
           state.flights.push(p); save(); closeModal(); render(); toast("Added " + p.number); return;
         }
 
+        var cbPr = e.target.closest("[data-cb-preset]");
+        if (cbPr) {
+          var k = cbPr.getAttribute("data-cb-preset");
+          var mapCB = {
+            "4D/4N/6": [{type:"day",days:4},{type:"night",days:4},{type:"off",days:6}],
+            "7D/7N/7": [{type:"day",days:7},{type:"night",days:7},{type:"off",days:7}],
+            "7D/7N/14": [{type:"day",days:7},{type:"night",days:7},{type:"off",days:14}],
+            "2/1+2/2": [{type:"day",days:14},{type:"off",days:7},{type:"day",days:14},{type:"off",days:14}]
+          };
+          if (mapCB[k]) {
+            state.roster.customBlocks = mapCB[k];
+            state.roster.label = k;
+            state.setupDone = true;
+            save(); render(); toast("Pattern set: " + k);
+          }
+          return;
+        }
+        var delCb = e.target.closest("[data-del-cb]");
+        if (delCb) {
+          var ci = Number(delCb.getAttribute("data-del-cb"));
+          state.roster.customBlocks = (state.roster.customBlocks || []).filter(function (_, i) { return i !== ci; });
+          state.roster.label = state.roster.customBlocks.length >= 2
+            ? state.roster.customBlocks.map(function (b) { return b.days + (b.type === "night" ? "N" : b.type === "off" ? "R" : "D"); }).join("/")
+            : (state.roster.onDays + "/" + state.roster.offDays);
+          save(); render(); return;
+        }
+        if (e.target.id === "clear-custom-blocks") {
+          state.roster.customBlocks = [];
+          state.roster.label = state.roster.onDays + "/" + state.roster.offDays;
+          save(); render(); toast("Switched back to simple roster"); return;
+        }
+
         var rp = e.target.closest("[data-rp-on]");
         if (rp) {
+          state.roster.customBlocks = [];
           state.roster.onDays = Number(rp.getAttribute("data-rp-on"));
           state.roster.offDays = Number(rp.getAttribute("data-rp-off"));
           state.roster.label = rp.getAttribute("data-rp-l");
@@ -2480,6 +2660,19 @@
               }
             })
             .catch(function () { toast("Could not link right now — check your signal"); });
+          return;
+        }
+        if (e.target.id === "cb-form") {
+          e.preventDefault();
+          var tp = document.getElementById("cb-type").value;
+          var dy = Math.max(1, Number(document.getElementById("cb-days").value) || 1);
+          if (!Array.isArray(state.roster.customBlocks)) state.roster.customBlocks = [];
+          state.roster.customBlocks.push({ type: tp, days: dy });
+          if (state.roster.customBlocks.length >= 2) {
+            state.roster.label = state.roster.customBlocks.map(function (b) { return b.days + (b.type === "night" ? "N" : b.type === "off" ? "R" : "D"); }).join("/");
+          }
+          state.setupDone = true;
+          save(); render(); toast("Added " + dy + "-day block");
           return;
         }
         if (e.target.id === "ck-form") {
