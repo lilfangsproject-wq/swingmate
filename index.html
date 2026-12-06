@@ -516,7 +516,8 @@
     }
     .sheet {
       width: 100%;
-      max-width: 30rem;
+      max-width: min(30rem, 100vw);
+      overflow-x: hidden;
       max-height: 88vh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
@@ -1576,7 +1577,7 @@
           '</div>' +
 
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">+ Add flight</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload booking file<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
+            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" id="open-flight-modal">Type manually</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload booking file<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
             (sorted.length === 0 ? (
               '<div class="empty-box"><span>No flights saved yet. Tap <strong>+ Add flight</strong> to paste a Qantas/Virgin email or enter manually.</span></div>'
             ) : sorted.map(function(f){
@@ -1818,7 +1819,11 @@
         if (th) { state.theme = th.getAttribute("data-theme-set"); save(); render(); toast("Theme updated"); return; }
 
         if (e.target.closest("#open-setup-btn") || e.target.closest("#qa-setup")) { showSetupModal(); return; }
-        if (e.target.closest("#open-flight-modal") || e.target.closest("#open-flight-modal-2") || e.target.closest("#qa-flight")) { showFlightModal(); return; }
+        if (e.target.closest("#open-flight-modal-2") || e.target.closest("#qa-flight")) { state.tab = "Flights"; state.setupDone = true; save(); render(); window.scrollTo(0, 0); return; }
+        if (e.target.closest("#open-flight-modal")) {
+          if (state.tab !== "Flights") { state.tab = "Flights"; state.setupDone = true; save(); render(); window.scrollTo(0, 0); return; }
+          showFlightModal(); return;
+        }
         if (e.target.closest("#open-camp-modal")) { showCampModal(); return; }
         if (e.target.closest("#qa-shortcut")) { showShortcutModal(); return; }
 
