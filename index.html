@@ -1349,30 +1349,51 @@
           { l: "4/2", sub: "28 on / 14 off", on: 28, off: 14 },
           { l: "7/7", sub: "7 on / 7 off", on: 7, off: 7 }
         ];
+        var dots = '<div class="onb-dots" aria-label="Step ' + step + ' of 3">' +
+          [1, 2, 3].map(function (n) { return '<span class="onb-dot' + (n <= step ? ' active' : '') + '"></span>'; }).join("") +
+        '</div>';
 
         if (step === 1) {
-          return '<div class="onb-wrap">' +
+          return '<div class="onb-wrap">' + dots +
             '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
               '<div style="display:flex;align-items:center;gap:0.85rem;">' +
                 '<div class="brand-mark" style="width:3rem;height:3rem;border-radius:0.9rem;" aria-hidden="true">' +
                   '<svg width="24" height="24" viewBox="0 0 192 192" fill="none"><path d="M32 140 80 52l31 49 18-29 34 68H32Z" stroke="currentColor" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
                 '</div>' +
-                '<div><div class="eyebrow" style="margin:0;">SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">1-tap automatic setup</h2></div>' +
+                '<div><div class="eyebrow" style="margin:0;">WELCOME TO SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">Your FIFO life, sorted fast</h2></div>' +
               '</div>' +
-              '<p class="sub-txt">Connect your Outlook / Hotmail once and SwingMate automatically grabs your flights, works out your swing dates, and sets up Qantas 80-hour seat alerts.</p>' +
-              '<button type="button" class="btn btn-primary" style="width:100%;" id="onb-connect-ms">✨ Connect Outlook / Hotmail (Auto Setup)</button>' +
+              '<p class="sub-txt">No accounts, no ads, and works offline in camp or on the plane.</p>' +
+              '<div style="display:grid;gap:0.65rem;">' +
+                '<div class="onb-perk"><div class="onb-icon">✈️</div><div><strong>Automatic flights &amp; seat alerts</strong><p class="sub-txt">Link Outlook or Gmail once and SwingMate grabs your flights, works out your swing, and pings you at 80h &amp; 24h.</p></div></div>' +
+                '<div class="onb-perk"><div class="onb-icon">🗓️</div><div><strong>Live countdown to R&amp;R</strong><p class="sub-txt">Track days left on site, WA public holidays, and how to stack leave for 28 days straight off.</p></div></div>' +
+                '<div class="onb-perk"><div class="onb-icon">💰</div><div><strong>Take-home pay &amp; tax receipts</strong><p class="sub-txt">See real swing pay, super, and log boots/PPE for tax time.</p></div></div>' +
+              '</div>' +
+              '<button type="button" class="btn btn-primary" style="width:100%;" data-onb-go="2">Get started →</button>' +
+              '<button type="button" class="btn btn-ghost" style="width:100%;color:var(--dim);" id="onb-skip">Skip &amp; open app</button>' +
+            '</div>' +
+          '</div>';
+        }
+
+        if (step === 2) {
+          return '<div class="onb-wrap">' + dots +
+            '<div class="tile hero" style="padding:1.5rem;gap:0.95rem;">' +
+              '<div><div class="eyebrow">STEP 2 OF 3 · AUTO SETUP</div><h2 style="font-size:1.3rem;">Auto-sync your flights</h2></div>' +
+              '<p class="sub-txt">Connect your email once and SwingMate automatically imports Qantas, Virgin, and charter flights—and sets up your roster from them.</p>' +
+              '<button type="button" class="btn btn-primary" style="width:100%;" id="onb-connect-ms">✨ Connect Outlook / Hotmail</button>' +
+              '<button type="button" class="btn btn-primary" style="width:100%;" id="onb-connect-google">✨ Connect Gmail</button>' +
               '<label class="btn btn-secondary" style="width:100%;cursor:pointer;">📸 Upload a flight screenshot instead<input id="onb-shot-in" type="file" accept="image/*" hidden></label>' +
-              '<div style="display:grid;gap:0.45rem;padding-top:0.35rem;border-top:1px solid var(--border);">' +
-                '<button type="button" class="btn btn-ghost" style="width:100%;" data-onb-go="2">Or pick my roster manually →</button>' +
-                '<button type="button" class="btn btn-ghost" style="width:100%;color:var(--dim);" id="onb-skip">Skip &amp; open app</button>' +
+              '<div style="display:flex;gap:0.6rem;padding-top:0.25rem;">' +
+                '<button type="button" class="btn btn-secondary" data-onb-go="1">← Back</button>' +
+                '<button type="button" class="btn btn-secondary" style="flex:1;" data-onb-go="3">Set up roster manually →</button>' +
               '</div>' +
             '</div>' +
           '</div>';
         }
 
-        return '<div class="onb-wrap">' +
-          '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
-            '<div><div class="eyebrow">MANUAL ROSTER</div><h2 style="font-size:1.3rem;">Pick your swing</h2></div>' +
+        var sp = state.seatPref || { position: "Window", zone: "Front" };
+        return '<div class="onb-wrap">' + dots +
+          '<div class="tile hero" style="padding:1.5rem;gap:0.95rem;">' +
+            '<div><div class="eyebrow">STEP 3 OF 3</div><h2 style="font-size:1.3rem;">Roster &amp; usual seat</h2></div>' +
             '<div class="grid-2">' +
               presets.map(function (p) {
                 var act = Number(state.roster.onDays) === p.on && Number(state.roster.offDays) === p.off;
@@ -1388,8 +1409,12 @@
             '</div>' +
             '<div class="field"><label for="onb-start">Swing start date</label><input id="onb-start" type="date" value="' + esc(state.roster.startDate) + '"></div>' +
             '<div class="field"><label for="onb-site">Site name (optional)</label><input id="onb-site" type="text" placeholder="e.g. Karratha, Newman, Pilbara" value="' + esc(state.roster.siteName) + '"></div>' +
+            '<div class="field"><label>Usual seat (for Qantas 80h alerts)</label><div class="chips">' +
+              ["Window", "Aisle", "Any"].map(function (p) { return '<button type="button" class="chip' + (sp.position === p ? ' active' : '') + '" data-seat-pos="' + p + '">' + p + '</button>'; }).join("") +
+              ["Front", "Exit Row", "Back"].map(function (z) { return '<button type="button" class="chip' + (sp.zone === z ? ' active' : '') + '" data-seat-zone="' + z + '">' + z + '</button>'; }).join("") +
+            '</div></div>' +
             '<div style="display:flex;gap:0.6rem;">' +
-              '<button type="button" class="btn btn-secondary" data-onb-go="1">← Back</button>' +
+              '<button type="button" class="btn btn-secondary" data-onb-go="2">← Back</button>' +
               '<button type="button" class="btn btn-primary" style="flex:1;" id="onb-finish">Done · Open app ✓</button>' +
             '</div>' +
           '</div>' +
@@ -1952,6 +1977,13 @@
           state.tab = "Flights";
           save();
           window.location.href = "./api/auth/microsoft?code=" + encodeURIComponent(state.syncCode);
+          return;
+        }
+        if (e.target.id === "onb-connect-google") {
+          state.setupDone = true;
+          state.tab = "Flights";
+          save();
+          window.location.href = "./api/auth/google?code=" + encodeURIComponent(state.syncCode);
           return;
         }
         if (e.target.id === "replay-intro") {
