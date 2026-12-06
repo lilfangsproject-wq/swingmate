@@ -660,6 +660,24 @@
       }
       function fmtMoney(n) { return "$" + (Number(n) || 0).toLocaleString("en-AU", { maximumFractionDigits: 0 }); }
       function esc(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+      function seatPrefLabel() {
+        var sp = state.seatPref || { position: "Window", zone: "Front" };
+        if (sp.position === "Any" && sp.zone === "Any") return "best seat";
+        return [sp.zone !== "Any" ? sp.zone : "", sp.position !== "Any" ? sp.position : ""].filter(Boolean).join(" ");
+      }
+
+      function showSeatModal(flightId) {
+        var f = state.flights.find(function (x) { return x.id === flightId; });
+        if (!f) return;
+        openModal(
+          '<div class="tile-head"><div><div class="eyebrow">SEAT NUMBER</div><h2>Seat for ' + esc(f.number) + '</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+          '<form id="m-seat-form" data-fid="' + esc(f.id) + '" style="display:grid;gap:0.8rem;">' +
+            '<div class="field"><label for="ms-seat">Seat you picked (e.g. 4A, 12F)</label><input id="ms-seat" type="text" maxlength="6" placeholder="4A" value="' + esc(f.seat || "") + '"></div>' +
+            '<button type="submit" class="btn btn-primary">Save seat</button>' +
+          '</form>'
+        );
+      }
+
       function uid() { return Math.random().toString(36).slice(2, 9); }
       function genSyncCode() {
         var bytes = new Uint8Array(5);
@@ -685,6 +703,7 @@
           emailDomain: "",
           updatedAt: 0,
           pushAlerts: false,
+          seatPref: { position: "Window", zone: "Front" },
           roster: {
             label: "2/1",
             onDays: 14,
@@ -738,6 +757,7 @@
             emailDomain: p.emailDomain || "",
             updatedAt: Number(p.updatedAt) || 0,
             pushAlerts: !!p.pushAlerts,
+            seatPref: Object.assign({}, d.seatPref, p.seatPref || {}),
             roster: Object.assign({}, d.roster, p.roster || {}),
             pay: Object.assign({}, d.pay, p.pay || {}),
             flights: Array.isArray(p.flights) ? p.flights : [],
@@ -1442,7 +1462,8 @@
                       '<span>✅ Check-in (24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
                     '</div>' +
                     '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-                      '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Copy booking code ('+esc(f.pnr)+') & open Qantas' : 'Copy booking code & open Qantas')+'</button>' +
+                      '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Grab '+esc(seatPrefLabel())+' · Copy '+esc(f.pnr) : 'Grab '+esc(seatPrefLabel())+' in Qantas')+'</button>' +
+                      '<button type="button" class="btn btn-secondary btn-sm" data-set-seat="'+esc(f.id)+'">'+(f.seat ? 'Seat '+esc(f.seat) : '+ Save seat #')+'</button>' +
                       '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">Add seat &amp; check-in reminders to Calendar</button>' +
                     '</div>' +
                   '</div>';
@@ -1450,6 +1471,21 @@
               '</div>';
             }).join("")) +
           '</div>' +
+          (function () {
+            var sp = state.seatPref || { position: "Window", zone: "Front" };
+            var posOpts = ["Window", "Aisle", "Any"];
+            var zoneOpts = ["Front", "Exit Row", "Back"];
+            return '<div class="tile span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">SEAT PREFERENCE</div><h2>Your usual seat</h2></div><span class="badge site">' + esc(seatPrefLabel()) + '</span></div>' +
+              '<p class="sub-txt">We include this in your 80-hour seat-drop &amp; check-in alerts so you know what to grab fast.</p>' +
+              '<div class="chips">' +
+                posOpts.map(function (p) { return '<button type="button" class="chip' + (sp.position === p ? ' active' : '') + '" data-seat-pos="' + p + '">' + p + '</button>'; }).join("") +
+              '</div>' +
+              '<div class="chips">' +
+                zoneOpts.map(function (z) { return '<button type="button" class="chip' + (sp.zone === z ? ' active' : '') + '" data-seat-zone="' + z + '">' + z + '</button>'; }).join("") +
+              '</div>' +
+            '</div>';
+          })() +
           renderFAQ()
         );
       }
@@ -1725,6 +1761,13 @@
           if (fl) { downloadFile(buildFlightSniperICS(fl), "seat-sniper-" + fl.number + ".ics", "text/calendar;charset=utf-8"); toast("Seat & check-in reminders ready for Calendar"); }
           return;
         }
+
+        var spos = e.target.closest("[data-seat-pos]");
+        if (spos) { state.seatPref = Object.assign({}, state.seatPref || {}, { position: spos.getAttribute("data-seat-pos") }); save(); render(); toast("Seat preference: " + seatPrefLabel()); return; }
+        var szone = e.target.closest("[data-seat-zone]");
+        if (szone) { state.seatPref = Object.assign({}, state.seatPref || {}, { zone: szone.getAttribute("data-seat-zone") }); save(); render(); toast("Seat preference: " + seatPrefLabel()); return; }
+        var sbtn = e.target.closest("[data-set-seat]");
+        if (sbtn) { showSeatModal(sbtn.getAttribute("data-set-seat")); return; }
 
         var qgo = e.target.closest("[data-qantas-go]");
         if (qgo) {
@@ -2069,6 +2112,16 @@
             arrivalTime: document.getElementById("m-farr").value
           });
           save(); closeModal(); render(); toast("Flight saved");
+          return;
+        }
+        if (e.target.id === "m-seat-form") {
+          e.preventDefault();
+          var fid = e.target.getAttribute("data-fid");
+          var fl = state.flights.find(function (x) { return x.id === fid; });
+          if (fl) {
+            fl.seat = (document.getElementById("ms-seat").value || "").trim().toUpperCase();
+            save(); closeModal(); render(); toast(fl.seat ? ("Saved seat " + fl.seat) : "Seat cleared");
+          }
           return;
         }
         if (e.target.id === "m-camp-form") {

@@ -579,18 +579,21 @@ export default {
           const depMs = Date.parse(`${f.departureDate}T${timeStr}:00+08:00`);
           if (Number.isNaN(depMs)) continue;
 
+          const sp = stateDoc?.state?.seatPref || {};
+          const prefTxt = [sp.zone && sp.zone !== "Any" ? sp.zone : "", sp.position && sp.position !== "Any" ? sp.position : ""].filter(Boolean).join(" ");
+          const prefNote = prefTxt ? ` — grab ${prefTxt}` : "";
           const windows = [
             {
               kind: "t80",
               target: depMs - 80 * 3600000,
               title: `Qantas Seats Open — ${f.number}`,
-              body: `80-hour seat drop is open for ${f.number} (${f.origin} to ${f.destination}).${f.pnr ? " Booking code: " + f.pnr : ""}`
+              body: `80-hour seat drop is open for ${f.number} (${f.origin} to ${f.destination})${prefNote}.${f.pnr ? " Code: " + f.pnr : ""}`
             },
             {
               kind: "t24",
               target: depMs - 24 * 3600000,
               title: `Check-In Open — ${f.number}`,
-              body: `24-hour online check-in is open for ${f.number} (${f.origin} to ${f.destination}).${f.pnr ? " Booking code: " + f.pnr : ""}`
+              body: `24-hour check-in is open for ${f.number} (${f.origin} to ${f.destination})${prefNote}.${f.pnr ? " Code: " + f.pnr : ""}`
             }
           ];
 
