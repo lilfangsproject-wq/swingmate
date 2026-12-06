@@ -372,7 +372,7 @@
 
     .field { display: grid; gap: 0.3rem; }
     .field label { font-size: 0.76rem; font-weight: 600; color: var(--muted); }
-    input[type="text"], input[type="number"], input[type="date"], input[type="time"], select, textarea {
+    input[type="text"], input[type="number"], input[type="date"], input[type="time"], select, textarea { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none;
       width: 100%;
       padding: 0.6rem 0.75rem;
       border-radius: 0.75rem;
@@ -1159,7 +1159,7 @@
 
       /* Modals */
       function showSetupModal() {
-        var presets = [{l:"2/1",on:14,off:7},{l:"8/6",on:8,off:6},{l:"2/2",on:14,off:14},{l:"4/2",on:28,off:14},{l:"7/7",on:7,off:7}];
+        var presets = [{l:"2/1",on:14,off:7},{l:"8/6",on:8,off:6},{l:"8/8",on:8,off:8},{l:"2/2",on:14,off:14},{l:"4/2",on:28,off:14},{l:"7/7",on:7,off:7}];
         openModal(
           '<div class="tile-head"><div><div class="eyebrow">FRESH SETUP</div><h2>Set up your swing</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
           '<form id="setup-form" style="display:grid;gap:0.8rem;">' +
@@ -1292,6 +1292,7 @@
         var presets = [
           { l: "2/1", sub: "14 on / 7 off", on: 14, off: 7 },
           { l: "8/6", sub: "8 on / 6 off", on: 8, off: 6 },
+          { l: "8/8", sub: "8 on / 8 off", on: 8, off: 8 },
           { l: "2/2", sub: "14 on / 14 off", on: 14, off: 14 },
           { l: "4/2", sub: "28 on / 14 off", on: 28, off: 14 },
           { l: "7/7", sub: "7 on / 7 off", on: 7, off: 7 }
@@ -1334,6 +1335,10 @@
                     '<span class="sub-txt" style="font-size:0.75rem;">' + p.sub + '</span>' +
                   '</button>';
                 }).join("") +
+              '</div>' +
+              '<div class="grid-2">' +
+                '<div class="field"><label for="onb-on">Or type work days</label><input id="onb-on" type="number" min="1" max="90" value="' + esc(state.roster.onDays) + '"></div>' +
+                '<div class="field"><label for="onb-off">R&amp;R days</label><input id="onb-off" type="number" min="1" max="90" value="' + esc(state.roster.offDays) + '"></div>' +
               '</div>' +
               '<div class="field"><label for="onb-start">When did (or does) this swing start?</label><input id="onb-start" type="date" value="' + esc(state.roster.startDate) + '"></div>' +
               '<div class="field"><label for="onb-site">Site or mine name (optional)</label><input id="onb-site" type="text" placeholder="e.g. Karratha, Newman, Pilbara" value="' + esc(state.roster.siteName) + '"></div>' +
@@ -1481,7 +1486,7 @@
       }
 
       function viewRoster() {
-        var presets = [{l:"2/1",on:14,off:7},{l:"8/6",on:8,off:6},{l:"2/2",on:14,off:14},{l:"4/2",on:28,off:14},{l:"7/7",on:7,off:7}];
+        var presets = [{l:"2/1",on:14,off:7},{l:"8/6",on:8,off:6},{l:"8/8",on:8,off:8},{l:"2/2",on:14,off:14},{l:"4/2",on:28,off:14},{l:"7/7",on:7,off:7}];
         var yr = state.ui.calYear, mo = state.ui.calMonth;
         var first = new Date(yr, mo, 1);
         var mName = first.toLocaleDateString("en-AU", { month: "long", year: "numeric" });
@@ -2149,6 +2154,8 @@
         var id = e.target.id, v = e.target.value;
         if (id==="r-on") { state.roster.onDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
         else if (id==="r-off") { state.roster.offDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
+        else if (id==="onb-on") { state.roster.onDays = Math.max(1, Number(v) || 1); state.roster.label = state.roster.onDays + "/" + state.roster.offDays; save(); }
+        else if (id==="onb-off") { state.roster.offDays = Math.max(1, Number(v) || 1); state.roster.label = state.roster.onDays + "/" + state.roster.offDays; save(); }
         else if (id==="onb-start") { state.roster.startDate = v; save(); }
         else if (id==="onb-site") { state.roster.siteName = v; save(); }
         else if (id==="r-start") { state.roster.startDate=v; state.setupDone=true; save(); render(); }
