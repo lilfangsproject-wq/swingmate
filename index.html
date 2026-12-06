@@ -645,7 +645,7 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 192 192" fill="none">
-            <path d="M32 140 80 52l31 49 18-29 34 68H32Z" stroke="currentColor" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
+            <path d="M148 112a54 54 0 1 1-42-68" stroke="currentColor" stroke-width="15" stroke-linecap="round" fill="none"/><path d="M104 62l48-18-18 48-10-16-20-14Z" fill="currentColor"/>
           </svg>
         </div>
         <div>
@@ -816,6 +816,8 @@
           pay: {
             mode: "hourly",
             flatDayRate: 0,
+            annualSalary: 0,
+            hidePay: false,
             hourlyRate: 0,
             regularHoursPerDay: 8,
             overtimeHoursPerDay: 4,
@@ -1024,7 +1026,9 @@
         var on = Math.max(1, Number(state.roster.onDays) || 14);
         var off = Math.max(1, Number(state.roster.offDays) || 7);
         var cyc = on + off;
-        var base = p.mode === "flat"
+        var base = p.mode === "salary"
+          ? ((Math.max(0, Number(p.annualSalary) || 0) / (365 / cyc)) / on)
+          : p.mode === "flat"
           ? Math.max(0, Number(p.flatDayRate) || 0)
           : (Math.max(0, Number(p.regularHoursPerDay) || 0) * Math.max(0, Number(p.hourlyRate) || 0))
             + (Math.max(0, Number(p.overtimeHoursPerDay) || 0) * Math.max(0, Number(p.hourlyRate) || 0) * Math.max(1, Number(p.overtimeMultiplier) || 1.5));
@@ -1358,7 +1362,7 @@
             '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
               '<div style="display:flex;align-items:center;gap:0.85rem;">' +
                 '<div class="brand-mark" style="width:3rem;height:3rem;border-radius:0.9rem;" aria-hidden="true">' +
-                  '<svg width="24" height="24" viewBox="0 0 192 192" fill="none"><path d="M32 140 80 52l31 49 18-29 34 68H32Z" stroke="currentColor" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
+                  '<svg width="24" height="24" viewBox="0 0 192 192" fill="none"><path d="M148 112a54 54 0 1 1-42-68" stroke="currentColor" stroke-width="15" stroke-linecap="round" fill="none"/><path d="M104 62l48-18-18 48-10-16-20-14Z" fill="currentColor"/></svg>' +
                 '</div>' +
                 '<div><div class="eyebrow" style="margin:0;">WELCOME TO SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">Your FIFO life, sorted fast</h2></div>' +
               '</div>' +
@@ -1474,9 +1478,9 @@
           '</div>' +
 
           '<div class="tile span-3">' +
-            '<span class="tile-kicker">EST. / SWING</span>' +
-            '<div class="stat-num">' + (pay.swingGross > 0 ? fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) : "—") + '</div>' +
-            '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "Open pay →" : "Set rate →") + '</button>' +
+            (state.pay.hidePay
+              ? ('<span class="tile-kicker">TAX RECEIPTS</span><div class="stat-num">' + fmtMoney(state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);},0)) + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">Open vault →</button>')
+              : ('<span class="tile-kicker">EST. / SWING</span><div class="stat-num">' + (pay.swingGross > 0 ? fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) : "—") + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "Open pay →" : "Set rate →") + '</button>')) +
           '</div>' +
 
           '<div class="tile span-3">' +
@@ -1673,53 +1677,66 @@
       function viewMoney() {
         var pay = calcPay();
         var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
-        var expSum = state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);}, 0);
+        var expSum = state.expenses.reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
+        var dedSum = state.expenses.filter(function (e) { return e.deductible !== false; }).reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
+        var estBack = dedSum * (pay.yrGross > 0 ? marginalRate(pay.yrGross) : 0.32);
+
         return (
-          '<div class="tile span-4"><span class="tile-kicker" id="m-swing-lbl">'+(state.pay.estimateTax?"EST. NET / SWING":"GROSS / SWING")+'</span><div class="stat-num" id="m-swing-val">'+fmtMoney(state.pay.estimateTax?pay.swingNet:pay.swingGross)+'</div><p class="sub-txt" id="m-daily-sub">'+fmtMoney(pay.daily)+' / day</p></div>' +
-          '<div class="tile span-4"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">'+fmtMoney(pay.yrGross)+'</div><p class="sub-txt" id="m-yr-super">+ '+fmtMoney(pay.yrSuper)+' super'+(pay.phCount?' · incl. '+pay.phCount+' WA pub hol(s)':'')+'</p></div>' +
-          '<div class="tile span-4"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">'+fmtMoney(pay.yrNet)+'</div><p class="sub-txt" id="m-ph-sub">'+(pay.phCount ? ('Includes ~' + fmtMoney(pay.phBonusYr) + ' WA public holiday pay') : 'Incl. 2% Medicare')+'</p></div>' +
-
-          '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Pay setup</h2><div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;"><button type="button" class="chip'+(state.pay.mode!=="flat"?" active":"")+'" data-pm="hourly">Hourly + OT</button><button type="button" class="chip'+(state.pay.mode==="flat"?" active":"")+'" data-pm="flat">Flat day</button><label style="font-size:0.84rem;color:var(--muted);display:inline-flex;gap:0.35rem;align-items:center;"><input type="checkbox" id="p-tax"'+(state.pay.estimateTax?" checked":"")+'> Est. tax</label></div></div>' +
-            '<div class="grid-3">' +
-              (state.pay.mode==="flat"
-                ? '<div class="field"><label for="p-flat">Flat day rate ($)</label><input id="p-flat" type="number" min="0" value="'+esc(state.pay.flatDayRate)+'"></div>'
-                : '<div class="field"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" type="number" min="0" step="0.5" value="'+esc(state.pay.hourlyRate)+'"></div><div class="field"><label for="p-reg">Regular hrs</label><input id="p-reg" type="number" min="0" max="24" step="0.5" value="'+esc(state.pay.regularHoursPerDay)+'"></div><div class="field"><label for="p-ot">OT hrs</label><input id="p-ot" type="number" min="0" max="24" step="0.5" value="'+esc(state.pay.overtimeHoursPerDay)+'"></div><div class="field"><label for="p-mult">OT mult</label><input id="p-mult" type="number" min="1" max="3" step="0.1" value="'+esc(state.pay.overtimeMultiplier)+'"></div>') +
-              '<div class="field"><label for="p-allow">Allowance ($/day)</label><input id="p-allow" type="number" min="0" value="'+esc(state.pay.dailyAllowance)+'"></div>' +
-              '<div class="field"><label for="p-night">Night uplift ($/day)</label><input id="p-night" type="number" min="0" value="'+esc(state.pay.nightUplift)+'"></div>' +
-              '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="'+esc(state.pay.superRate)+'"></div>' +
-              '<div class="field"><label for="p-phmult">Public holiday pay rate (x)</label><input id="p-phmult" type="number" min="1" max="4" step="0.5" value="'+esc(state.pay.pubHolMultiplier || 2.5)+'"></div>' +
+          '<div class="tile hero span-12">' +
+            '<div class="tile-head">' +
+              '<div><div class="eyebrow">TAX TIME</div><h2>EOFY Tax Vault (' + fmtMoney(expSum) + ')</h2>' +
+                (dedSum > 0 ? '<span class="sub-txt" style="font-size:0.78rem;color:var(--green);">Est. tax back: ~' + fmtMoney(estBack) + '</span>' : '') +
+              '</div>' +
+              (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">Export tax list</button>' : '') +
             '</div>' +
-          '</div>' +
-
-          '<div class="tile span-6">' +
-            '<div class="tile-head"><h2>Savings goal</h2><span class="badge rr" id="m-sav-pct">'+pct+'%</span></div>' +
-            '<div class="stat-num" id="m-sav-val">'+fmtMoney(state.pay.amountSaved)+' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ '+fmtMoney(state.pay.savingsTarget)+'</span></div>' +
-            '<div class="prog-bg"><div class="prog-fg" id="m-sav-bar" style="width:'+pct+'%"></div></div>' +
-            '<div class="grid-2"><div class="field"><label for="p-saved">Saved ($)</label><input id="p-saved" type="number" min="0" value="'+esc(state.pay.amountSaved)+'"></div><div class="field"><label for="p-target">Target ($)</label><input id="p-target" type="number" min="0" value="'+esc(state.pay.savingsTarget)+'"></div></div>' +
-          '</div>' +
-
-          '<div class="tile span-6">' +
-            (function () {
-              var dedSum = state.expenses.filter(function(e){return e.deductible!==false;}).reduce(function(a,b){return a+(Number(b.amount)||0);}, 0);
-              var estBack = dedSum * marginalRate(pay.yrGross);
-              return '<div class="tile-head"><div><h2>EOFY Tax Vault ('+fmtMoney(expSum)+')</h2>' +
-                (dedSum > 0 ? '<span class="sub-txt" style="font-size:0.74rem;color:var(--green);">Est. tax back: ~'+fmtMoney(estBack)+'</span>' : '') +
-                '</div>' +
-                (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">Download tax summary</button>' : '') +
-              '</div>';
-            })() +
-            '<form id="exp-form" style="display:grid;gap:0.45rem;">' +
-              '<div style="display:grid;grid-template-columns:1fr 5.5rem;gap:0.45rem;"><input id="ex-t" type="text" placeholder="Item (e.g. Steel-cap boots)" required><input id="ex-a" type="number" min="1" placeholder="$" required></div>' +
+            '<form id="exp-form" style="display:grid;gap:0.5rem;">' +
+              '<div style="display:grid;grid-template-columns:1fr 6rem;gap:0.45rem;"><input id="ex-t" type="text" placeholder="Item (e.g. Steel-cap boots, airport parking)" required><input id="ex-a" type="number" min="1" placeholder="$" required></div>' +
               '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
                 '<select id="ex-cat" style="flex:1;"><option>PPE &amp; Boots</option><option>Sun Protection</option><option>Tools &amp; Gear</option><option>Travel &amp; Parking</option><option>Union &amp; Licences</option><option>Laundry</option><option>Other</option></select>' +
-                '<label style="font-size:0.78rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded" checked> Tax</label>' +
+                '<label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded" checked> Tax deductible</label>' +
                 '<button type="submit" class="btn btn-primary btn-sm">Add</button>' +
               '</div>' +
             '</form>' +
-            (state.expenses.length===0 ? '<p class="sub-txt">Log FIFO deductions (PPE, boots, union fees, parking) and download a tax-ready spreadsheet at tax time.</p>' : state.expenses.map(function(ex){
-              return '<div class="row-item"><span><strong>'+esc(ex.title)+'</strong> <span class="sub-txt" style="font-size:0.74rem;">· '+esc(ex.category||"FIFO")+' · '+fmtDate(ex.date)+'</span></span><span style="display:flex;gap:0.45rem;align-items:center;">'+(ex.deductible!==false?'<span class="badge rr">Tax</span>':'')+'<strong>'+fmtMoney(ex.amount)+'</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="'+esc(ex.id)+'">×</button></span></div>';
+            (state.expenses.length === 0 ? '<p class="sub-txt">Log boots, PPE, union fees, and airport parking as you buy them—export a clean list for your accountant at tax time.</p>' : state.expenses.map(function (ex) {
+              return '<div class="row-item"><span><strong>' + esc(ex.title) + '</strong> <span class="sub-txt" style="font-size:0.74rem;">· ' + esc(ex.category || "FIFO") + ' · ' + fmtDate(ex.date) + '</span></span><span style="display:flex;gap:0.45rem;align-items:center;">' + (ex.deductible !== false ? '<span class="badge rr">Tax</span>' : '') + '<strong>' + fmtMoney(ex.amount) + '</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="' + esc(ex.id) + '">×</button></span></div>';
             }).join("")) +
+          '</div>' +
+
+          '<div class="tile span-12">' +
+            '<div class="tile-head">' +
+              '<div><h2>Pay estimator</h2><p class="sub-txt" style="font-size:0.78rem;">' + (state.pay.hidePay ? 'Hidden — tap Show if you want pay estimates.' : 'Hourly, flat day rate, or annual salary.') + '</p></div>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="toggle-hide-pay">' + (state.pay.hidePay ? 'Show pay' : 'Hide pay') + '</button>' +
+            '</div>' +
+            (!state.pay.hidePay ? (
+              '<div class="grid-3">' +
+                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + fmtMoney(pay.daily) + ' / day</span></div>' +
+                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
+                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">' + fmtMoney(pay.yrNet) + '</div><span class="sub-txt">Incl. 2% Medicare</span></div>' +
+              '</div>' +
+              '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
+                '<button type="button" class="chip' + (state.pay.mode === "hourly" ? " active" : "") + '" data-pm="hourly">Hourly + OT</button>' +
+                '<button type="button" class="chip' + (state.pay.mode === "flat" ? " active" : "") + '" data-pm="flat">Flat day</button>' +
+                '<button type="button" class="chip' + (state.pay.mode === "salary" ? " active" : "") + '" data-pm="salary">Salary</button>' +
+                '<label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.35rem;align-items:center;margin-left:auto;"><input type="checkbox" id="p-tax"' + (state.pay.estimateTax ? " checked" : "") + '> Est. tax</label>' +
+              '</div>' +
+              '<div class="grid-3">' +
+                (state.pay.mode === "salary"
+                  ? '<div class="field"><label for="p-sal">Annual salary ($)</label><input id="p-sal" type="number" min="0" step="1000" value="' + esc(state.pay.annualSalary || 0) + '"></div>'
+                  : state.pay.mode === "flat"
+                  ? '<div class="field"><label for="p-flat">Flat day rate ($)</label><input id="p-flat" type="number" min="0" value="' + esc(state.pay.flatDayRate) + '"></div>'
+                  : '<div class="field"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" type="number" min="0" step="0.5" value="' + esc(state.pay.hourlyRate) + '"></div><div class="field"><label for="p-reg">Regular hrs</label><input id="p-reg" type="number" min="0" max="24" step="0.5" value="' + esc(state.pay.regularHoursPerDay) + '"></div><div class="field"><label for="p-ot">OT hrs</label><input id="p-ot" type="number" min="0" max="24" step="0.5" value="' + esc(state.pay.overtimeHoursPerDay) + '"></div><div class="field"><label for="p-mult">OT mult</label><input id="p-mult" type="number" min="1" max="3" step="0.1" value="' + esc(state.pay.overtimeMultiplier) + '"></div>') +
+                '<div class="field"><label for="p-allow">Allowance ($/day)</label><input id="p-allow" type="number" min="0" value="' + esc(state.pay.dailyAllowance) + '"></div>' +
+                '<div class="field"><label for="p-night">Night uplift ($/day)</label><input id="p-night" type="number" min="0" value="' + esc(state.pay.nightUplift) + '"></div>' +
+                '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="' + esc(state.pay.superRate) + '"></div>' +
+              '</div>'
+            ) : '') +
+          '</div>' +
+
+          '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>Savings goal</h2><span class="badge rr" id="m-sav-pct">' + pct + '%</span></div>' +
+            '<div class="stat-num" id="m-sav-val">' + fmtMoney(state.pay.amountSaved) + ' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ ' + fmtMoney(state.pay.savingsTarget) + '</span></div>' +
+            '<div class="prog-bg"><div class="prog-fg" id="m-sav-bar" style="width:' + pct + '%"></div></div>' +
+            '<div class="grid-2"><div class="field"><label for="p-saved">Saved ($)</label><input id="p-saved" type="number" min="0" value="' + esc(state.pay.amountSaved) + '"></div><div class="field"><label for="p-target">Target ($)</label><input id="p-target" type="number" min="0" value="' + esc(state.pay.savingsTarget) + '"></div></div>' +
           '</div>'
         );
       }
@@ -1929,6 +1946,7 @@
         var df = e.target.closest("[data-del-f]");
         if (df) { state.flights = state.flights.filter(function(x){return x.id!==df.getAttribute("data-del-f");}); save(); render(); toast("Flight removed"); return; }
 
+        if (e.target.id === "toggle-hide-pay") { state.pay.hidePay = !state.pay.hidePay; save(); render(); toast(state.pay.hidePay ? "Pay estimator hidden" : "Pay estimator shown"); return; }
         var pm = e.target.closest("[data-pm]");
         if (pm) { state.pay.mode = pm.getAttribute("data-pm"); save(); render(); return; }
 
@@ -2222,6 +2240,7 @@
         else if (id==="onb-start") { state.roster.startDate = v; save(); }
         else if (id==="onb-site") { state.roster.siteName = v; save(); }
         else if (id==="r-start") { state.roster.startDate=v; state.setupDone=true; save(); render(); }
+        else if (id==="p-sal") { state.pay.annualSalary=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-flat") { state.pay.flatDayRate=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-rate") { state.pay.hourlyRate=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-reg") { state.pay.regularHoursPerDay=Number(v)||0; save(); updateMoneyDOM(); }
