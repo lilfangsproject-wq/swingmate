@@ -582,6 +582,7 @@ export default {
           const sp = stateDoc?.state?.seatPref || {};
           const prefTxt = [sp.zone && sp.zone !== "Any" ? sp.zone : "", sp.position && sp.position !== "Any" ? sp.position : ""].filter(Boolean).join(" ");
           const prefNote = prefTxt ? ` — grab ${prefTxt}` : "";
+          const grabUrl = `/?tab=Flights&grab=${encodeURIComponent(f.id || "")}&num=${encodeURIComponent(f.number || "")}&date=${encodeURIComponent(f.departureDate || "")}`;
           const windows = [
             {
               kind: "t80",
@@ -604,7 +605,7 @@ export default {
               if (already) continue;
 
               try {
-                const resp = await sendWebPush(sub, { title: w.title, body: w.body, url: "/" }, env);
+                const resp = await sendWebPush(sub, { title: w.title, body: w.body, url: grabUrl }, env);
                 if (resp.status === 404 || resp.status === 410) {
                   await env.SWINGMATE_KV.delete(item.name);
                   break;

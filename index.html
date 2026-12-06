@@ -855,6 +855,30 @@
       "use strict";
 
       var STORAGE_KEY = "swingmate_v3_fresh";
+      var LOCAL_SURNAME_KEY = "swingmate_surname_v1";
+
+      function getLocalSurname() {
+        try { return localStorage.getItem(LOCAL_SURNAME_KEY) || ""; } catch (_) { return ""; }
+      }
+      function setLocalSurname(val) {
+        try {
+          var clean = String(val || "").trim();
+          if (clean) localStorage.setItem(LOCAL_SURNAME_KEY, clean);
+          else localStorage.removeItem(LOCAL_SURNAME_KEY);
+        } catch (_) {}
+      }
+      function manageBookingUrl(f) {
+        var al = ((f && f.airline) || "").toLowerCase();
+        var num = ((f && f.number) || "").toUpperCase();
+        if (al.indexOf("virgin") !== -1 || num.indexOf("VA") === 0) return { label: "Virgin", url: "https://www.virginaustralia.com/au/en/manage-booking/" };
+        if (al.indexOf("jetstar") !== -1 || num.indexOf("JQ") === 0) return { label: "Jetstar", url: "https://www.jetstar.com/au/en/manage-booking" };
+        if (al.indexOf("rex") !== -1 || num.indexOf("ZL") === 0) return { label: "Rex", url: "https://www.rex.com.au/ManageBooking/" };
+        return { label: "Qantas", url: "https://www.qantas.com/au/en/manage-booking.html" };
+      }
+      function buildGrabQuery(f) {
+        if (!f) return "?tab=Flights";
+        return "?tab=Flights&grab=" + encodeURIComponent(f.id || "") + "&num=" + encodeURIComponent(f.number || "") + "&date=" + encodeURIComponent(f.departureDate || "");
+      }
 
       function toISO(d) {
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -886,6 +910,46 @@
             '<div class="field"><label for="ms-seat">Seat you picked (e.g. 4A, 12F)</label><input id="ms-seat" type="text" maxlength="6" placeholder="4A" value="' + esc(f.seat || "") + '"></div>' +
             '<button type="submit" class="btn btn-primary">Save seat</button>' +
           '</form>'
+        );
+      }
+
+      function showSeatDropModal(flightId) {
+        var f = state.flights.find(function (x) { return x.id === flightId; });
+        if (!f) return;
+        var al = flightAlerts(f);
+        var mb = manageBookingUrl(f);
+        var isOpen = Date.now() >= al.t80.getTime();
+        var surname = getLocalSurname();
+        openModal(
+          '<div class="tile-head">' +
+            '<div><div class="eyebrow">1-TAP SEAT DROP · ' + esc(seatPrefLabel().toUpperCase()) + '</div><h2>' + esc(f.number) + ' · ' + esc(f.origin) + ' → ' + esc(f.destination) + '</h2></div>' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">' +
+            '<span class="badge ' + (isOpen ? 'rr' : 'site') + '">' + (isOpen ? '✓ T-80h seat drop OPEN' : ('Opens ' + esc(al.t80Text))) + '</span>' +
+            '<span class="badge">' + esc(fmtDate(f.departureDate) + ' · ' + (f.departureTime || '')) + '</span>' +
+          '</div>' +
+          '<div style="display:grid;gap:0.75rem;margin-top:0.2rem;">' +
+            '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.45rem;">' +
+              '<div class="tile-head"><span class="tile-kicker">1 · BOOKING REFERENCE (PNR)</span>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="sd-copy-pnr" data-fid="' + esc(f.id) + '" style="min-height:38px;padding:0.35rem 0.75rem;">Copy code</button>' +
+              '</div>' +
+              '<input id="sd-pnr" data-sd-fid="' + esc(f.id) + '" type="text" maxlength="8" placeholder="6-char code (e.g. ABC123)" value="' + esc(f.pnr || "") + '" style="font-weight:750;letter-spacing:0.08em;text-transform:uppercase;">' +
+            '</div>' +
+            '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.45rem;">' +
+              '<div class="tile-head"><span class="tile-kicker">2 · LAST NAME (STAYS ON THIS PHONE ONLY)</span>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="sd-copy-surname" style="min-height:38px;padding:0.35rem 0.75rem;">Copy surname</button>' +
+              '</div>' +
+              '<input id="sd-surname" type="text" autocomplete="family-name" placeholder="Your surname for airline lookup" value="' + esc(surname) + '">' +
+            '</div>' +
+            '<a id="sd-open-airline" href="' + esc(mb.url) + '" target="_blank" rel="noopener" class="btn btn-primary" data-sd-open="' + esc(f.id) + '" style="width:100%;font-size:0.95rem;">' +
+              (f.pnr ? ('Copy ' + esc(f.pnr) + ' &amp; open ' + esc(mb.label) + ' →') : ('Open ' + esc(mb.label) + ' Manage Booking →')) +
+            '</a>' +
+            '<form id="sd-seat-form" data-fid="' + esc(f.id) + '" style="display:grid;grid-template-columns:1fr auto;gap:0.5rem;padding-top:0.4rem;border-top:1px solid var(--border);">' +
+              '<input id="sd-seat" type="text" maxlength="6" placeholder="Back? Save seat (e.g. 4A)" value="' + esc(f.seat || "") + '">' +
+              '<button type="submit" class="btn btn-secondary btn-sm">Save seat</button>' +
+            '</form>' +
+          '</div>'
         );
       }
 
@@ -1369,27 +1433,36 @@
 
       function buildFlightSniperICS(f) {
         var al = flightAlerts(f);
-        var pnrTxt = f.pnr ? (" Booking code: " + f.pnr) : "";
+        var pnrTxt = f.pnr ? (" Booking code: " + f.pnr + ".") : "";
+        var prefTxt = " Target seat: " + seatPrefLabel() + ".";
+        var baseUrl = (window.location && window.location.origin && window.location.origin !== "null") ? (window.location.origin + window.location.pathname) : "";
+        var grabUrl = baseUrl ? (baseUrl + buildGrabQuery(f)) : "";
         var lines = [
           "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//SeatSniper//EN",
           "BEGIN:VEVENT",
           "UID:t80-" + f.id + "@swingmate",
           "DTSTART:" + toICSDateTime(al.t80),
           "DTEND:" + toICSDateTime(new Date(al.t80.getTime() + 15 * 60000)),
-          "SUMMARY:Qantas T-80h Seat Drop — " + f.number + " (" + f.origin + "→" + f.destination + ")",
-          "DESCRIPTION:Forward aisle/window seats open now." + pnrTxt,
+          "SUMMARY:" + cleanICSText("Qantas T-80h Seat Drop — " + f.number + " (" + f.origin + "→" + f.destination + ")"),
+          "DESCRIPTION:" + cleanICSText("80-hour seat drop opens now." + prefTxt + pnrTxt + (grabUrl ? (" Open 1-Tap Seat Drop: " + grabUrl) : ""))
+        ];
+        if (grabUrl) lines.push("URL;VALUE=URI:" + grabUrl);
+        lines.push(
           "BEGIN:VALARM", "TRIGGER:-PT5M", "ACTION:DISPLAY", "DESCRIPTION:T-80h Seat Drop in 5 mins", "END:VALARM",
           "END:VEVENT",
           "BEGIN:VEVENT",
           "UID:t24-" + f.id + "@swingmate",
           "DTSTART:" + toICSDateTime(al.t24),
           "DTEND:" + toICSDateTime(new Date(al.t24.getTime() + 15 * 60000)),
-          "SUMMARY:Check-In Opens — " + f.number + " (" + f.origin + "→" + f.destination + ")",
-          "DESCRIPTION:24h online check-in opens now." + pnrTxt,
+          "SUMMARY:" + cleanICSText("Check-In Opens — " + f.number + " (" + f.origin + "→" + f.destination + ")"),
+          "DESCRIPTION:" + cleanICSText("24h online check-in opens now." + prefTxt + pnrTxt + (grabUrl ? (" Open 1-Tap Seat Drop: " + grabUrl) : ""))
+        );
+        if (grabUrl) lines.push("URL;VALUE=URI:" + grabUrl);
+        lines.push(
           "BEGIN:VALARM", "TRIGGER:-PT5M", "ACTION:DISPLAY", "DESCRIPTION:Flight check-in opens in 5 mins", "END:VALARM",
           "END:VEVENT",
           "END:VCALENDAR"
-        ];
+        );
         return lines.join("\r\n");
       }
 
@@ -2039,6 +2112,7 @@
               '<div class="chips">' +
                 zoneOpts.map(function (z) { return '<button type="button" class="chip' + (sp.zone === z ? ' active' : '') + '" data-seat-zone="' + z + '">' + z + '</button>'; }).join("") +
               '</div>' +
+              '<div class="field" style="padding-top:0.35rem;border-top:1px solid var(--border);"><label for="f-surname">Last name for 1-Tap Seat Drop (saved on this phone only)</label><input id="f-surname" type="text" autocomplete="family-name" placeholder="Your surname for Qantas / Virgin lookup" value="' + esc(getLocalSurname()) + '"></div>' +
             '</div>';
           })() +
           renderFAQ()
@@ -2435,8 +2509,35 @@
         var qgo = e.target.closest("[data-qantas-go]");
         if (qgo) {
           var fl2 = state.flights.find(function(x){return x.id===qgo.getAttribute("data-qantas-go");});
-          if (fl2 && fl2.pnr) copyText(fl2.pnr, "Copied booking code " + fl2.pnr + " — opening Qantas");
-          window.open("https://www.qantas.com/au/en/manage-booking.html", "_blank", "noopener");
+          if (fl2) {
+            if (fl2.pnr) copyText(fl2.pnr, "Copied booking code " + fl2.pnr);
+            showSeatDropModal(fl2.id);
+          }
+          return;
+        }
+        if (e.target.id === "sd-copy-pnr") {
+          var fidPnr = e.target.getAttribute("data-fid");
+          var pnrIn = document.getElementById("sd-pnr");
+          var pnrVal = (pnrIn ? pnrIn.value : "").trim().toUpperCase();
+          if (!pnrVal) { toast("Enter booking code first"); return; }
+          var flPnr = state.flights.find(function(x){ return x.id === fidPnr; });
+          if (flPnr && flPnr.pnr !== pnrVal) { flPnr.pnr = pnrVal; save(); }
+          copyText(pnrVal, "Copied booking code " + pnrVal);
+          return;
+        }
+        if (e.target.id === "sd-copy-surname") {
+          var surIn = document.getElementById("sd-surname");
+          var surVal = (surIn ? surIn.value : getLocalSurname()).trim();
+          if (!surVal) { toast("Enter your last name first"); return; }
+          setLocalSurname(surVal);
+          copyText(surVal, "Copied surname");
+          return;
+        }
+        var sdOpen = e.target.closest("[data-sd-open]");
+        if (sdOpen) {
+          var flOpen = state.flights.find(function(x){ return x.id === sdOpen.getAttribute("data-sd-open"); });
+          if (flOpen && flOpen.pnr) copyText(flOpen.pnr, "Copied " + flOpen.pnr + " — paste in Manage Booking");
+          else if (getLocalSurname()) copyText(getLocalSurname(), "Copied surname — opening Manage Booking");
           return;
         }
 
@@ -2668,6 +2769,20 @@
         else if (id==="s-site") { state.roster.siteName=v; save(); }
         else if (id==="s-home") { state.roster.homeAirport=v.toUpperCase(); save(); }
         else if (id==="s-dest") { state.roster.siteAirport=v.toUpperCase(); save(); }
+        else if (id==="f-surname" || id==="sd-surname") { setLocalSurname(v); }
+        else if (id==="sd-pnr") {
+          var sdFid = e.target.getAttribute("data-sd-fid");
+          var sdFl = state.flights.find(function(x){ return x.id === sdFid; });
+          if (sdFl) {
+            sdFl.pnr = v.trim().toUpperCase();
+            save();
+            var sdBtn = document.getElementById("sd-open-airline");
+            if (sdBtn) {
+              var mb = manageBookingUrl(sdFl);
+              sdBtn.textContent = sdFl.pnr ? ("Copy " + sdFl.pnr + " & open " + mb.label + " →") : ("Open " + mb.label + " Manage Booking →");
+            }
+          }
+        }
       });
 
       document.addEventListener("change", function (e) {
@@ -2811,12 +2926,13 @@
           save(); closeModal(); render(); toast("Flight saved");
           return;
         }
-        if (e.target.id === "m-seat-form") {
+        if (e.target.id === "m-seat-form" || e.target.id === "sd-seat-form") {
           e.preventDefault();
           var fid = e.target.getAttribute("data-fid");
           var fl = state.flights.find(function (x) { return x.id === fid; });
-          if (fl) {
-            fl.seat = (document.getElementById("ms-seat").value || "").trim().toUpperCase();
+          var seatInput = document.getElementById(e.target.id === "sd-seat-form" ? "sd-seat" : "ms-seat");
+          if (fl && seatInput) {
+            fl.seat = (seatInput.value || "").trim().toUpperCase();
             save(); closeModal(); render(); toast(fl.seat ? ("Saved seat " + fl.seat) : "Seat cleared");
           }
           return;
@@ -2917,29 +3033,73 @@
         }
       });
 
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js").catch(function () {});
-        });
+      var _pendingGrab = null;
+      function findGrabFlight(req) {
+        if (!req) return null;
+        if (req.grab) {
+          var byId = state.flights.find(function (x) { return x.id === req.grab; });
+          if (byId) return byId;
+        }
+        if (req.num || req.date) {
+          var byMeta = state.flights.find(function (x) {
+            return (!req.num || x.number === req.num) && (!req.date || x.departureDate === req.date);
+          });
+          if (byMeta) return byMeta;
+        }
+        return null;
       }
-
-      /* Handle OAuth redirect query params */
-      (function () {
-        var qs = new URLSearchParams(window.location.search);
+      function tryOpenPendingGrab() {
+        if (!_pendingGrab) return false;
+        var fl = findGrabFlight(_pendingGrab);
+        if (!fl) return false;
+        state.setupDone = true;
+        state.tab = "Flights";
+        _pendingGrab = null;
+        render();
+        if (fl.pnr) copyText(fl.pnr, "Copied booking code " + fl.pnr);
+        showSeatDropModal(fl.id);
+        return true;
+      }
+      function handleLaunchQuery(searchStr) {
+        var qs = new URLSearchParams(searchStr || window.location.search);
         var qTab = qs.get("tab");
         var conn = qs.get("connected");
         var aErr = qs.get("auth_err");
-        if (qTab === "Flights") state.tab = "Flights";
-        if (conn || aErr || qTab) {
+        var qGrab = qs.get("grab");
+        var qNum = qs.get("num");
+        var qDate = qs.get("date");
+        if (qTab === "Flights" || qGrab || qNum) { state.tab = "Flights"; state.setupDone = true; }
+        if (qGrab || qNum || qDate) _pendingGrab = { grab: qGrab || "", num: qNum || "", date: qDate || "" };
+        if (conn || aErr || qTab || qGrab || qNum) {
           try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
         }
         if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
         else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
         else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
         else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
-      })();
+      }
 
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        });
+        if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+          navigator.serviceWorker.addEventListener("message", function (ev) {
+            if (ev.data && ev.data.type === "SWINGMATE_OPEN_URL" && ev.data.url) {
+              try {
+                var u = new URL(ev.data.url, window.location.origin);
+                handleLaunchQuery(u.search);
+                render();
+                tryOpenPendingGrab();
+              } catch (_) {}
+            }
+          });
+        }
+      }
+
+      handleLaunchQuery();
       render();
+      tryOpenPendingGrab();
       refreshAuthStatus();
 
       /* Silent background sync on startup */
@@ -2950,24 +3110,9 @@
             if (doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
               state = Object.assign(freshState(), doc.state, { syncCode: state.syncCode, updatedAt: doc.updatedAt });
               save(true);
-              /* Handle OAuth redirect query params */
-      (function () {
-        var qs = new URLSearchParams(window.location.search);
-        var qTab = qs.get("tab");
-        var conn = qs.get("connected");
-        var aErr = qs.get("auth_err");
-        if (qTab === "Flights") state.tab = "Flights";
-        if (conn || aErr || qTab) {
-          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
-        }
-        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
-        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
-        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
-        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
-      })();
-
-      render();
-      refreshAuthStatus();
+              render();
+              tryOpenPendingGrab();
+              refreshAuthStatus();
             }
           })
           .catch(function () {});
@@ -2981,7 +3126,7 @@
               var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
               if (!dup) { state.flights.push(f); added++; }
             });
-            if (added > 0) { save(); render(); }
+            if (added > 0) { save(); render(); tryOpenPendingGrab(); }
           })
           .catch(function () {});
       }

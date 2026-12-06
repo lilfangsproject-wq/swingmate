@@ -43,10 +43,18 @@ self.addEventListener("push", e => {
 
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const targetUrl = (e.notification.data && e.notification.data.url) || "/";
+  const rawUrl = (e.notification.data && e.notification.data.url) || "/";
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
   e.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(async list => {
       for (const client of list) {
+        if ("navigate" in client) {
+          try {
+            const navClient = await client.navigate(targetUrl);
+            if (navClient && "focus" in navClient) return navClient.focus();
+          } catch (_) {}
+        }
+        try { client.postMessage({ type: "SWINGMATE_OPEN_URL", url: targetUrl }); } catch (_) {}
         if ("focus" in client) return client.focus();
       }
       if (clients.openWindow) return clients.openWindow(targetUrl);
