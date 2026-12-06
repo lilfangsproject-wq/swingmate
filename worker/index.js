@@ -1,6 +1,7 @@
 // SwingMate Cloudflare Worker — Static Assets, Silent Sync, Email Routing & Lock-Screen Alerts
 const MAX_EMAIL_BYTES = 512 * 1024;
 const MAX_STATE_BYTES = 256 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const AIRLINE_MAP = {
   QF: "Qantas",
@@ -281,6 +282,179 @@ async function sendWebPush(sub, payloadObj, env) {
   });
 }
 
+// --- AES-256-GCM Token Encryption Helpers ---
+async function getTokenAesKey(env) {
+  const secret = env.TOKEN_ENC_KEY || env.VAPID_PRIVATE_KEY || "swingmate-fallback-key";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+  return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encryptSecret(plaintext, env) {
+  const key = await getTokenAesKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext))
+  );
+  return { iv: b64uEncode(iv), ct: b64uEncode(ct) };
+}
+
+async function decryptSecret(encObj, env) {
+  if (!encObj || !encObj.iv || !encObj.ct) return null;
+  const key = await getTokenAesKey(env);
+  const iv = b64uDecode(encObj.iv);
+  const ct = b64uDecode(encObj.ct);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+
+// --- OAuth Inbox Sync Helpers (Gmail & Microsoft Outlook/Hotmail) ---
+async function mergeFlightsIntoKV(syncCode, incoming, env) {
+  if (!env.SWINGMATE_KV || !incoming || incoming.length === 0) return 0;
+  let added = 0;
+
+  // 1. Merge into flights:<syncCode>
+  const fKey = `flights:${syncCode}`;
+  const existingF = (await env.SWINGMATE_KV.get(fKey, "json")) || [];
+  const mergedF = [...existingF];
+  for (const f of incoming) {
+    const dup = mergedF.some(
+      (x) => x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin
+    );
+    if (!dup) {
+      mergedF.push(f);
+      added++;
+    }
+  }
+  if (added > 0) {
+    await env.SWINGMATE_KV.put(fKey, JSON.stringify(mergedF.slice(-50)), {
+      expirationTtl: 60 * 60 * 24 * 180
+    });
+  }
+
+  // 2. Merge directly into state:<syncCode> so auto-sync & push cron see them immediately
+  const sKey = `state:${syncCode}`;
+  const stateDoc = await env.SWINGMATE_KV.get(sKey, "json");
+  if (stateDoc && stateDoc.state && typeof stateDoc.state === "object") {
+    const stateFlights = Array.isArray(stateDoc.state.flights) ? [...stateDoc.state.flights] : [];
+    let stateAdded = 0;
+    for (const f of incoming) {
+      const dup = stateFlights.some(
+        (x) => x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin
+      );
+      if (!dup) {
+        stateFlights.push(f);
+        stateAdded++;
+      }
+    }
+    if (stateAdded > 0) {
+      stateDoc.state.flights = stateFlights.slice(-50);
+      stateDoc.updatedAt = Date.now();
+      await env.SWINGMATE_KV.put(sKey, JSON.stringify(stateDoc), {
+        expirationTtl: 60 * 60 * 24 * 365
+      });
+    }
+  }
+
+  return added;
+}
+
+function decodeB64UrlText(str) {
+  if (!str) return "";
+  try {
+    return new TextDecoder("utf-8", { fatal: false }).decode(b64uDecode(str));
+  } catch {
+    return "";
+  }
+}
+
+function extractGmailParts(payload, out = []) {
+  if (!payload) return out;
+  if (payload.body && payload.body.data && (!payload.mimeType || payload.mimeType.startsWith("text/"))) {
+    out.push(decodeB64UrlText(payload.body.data));
+  }
+  if (Array.isArray(payload.parts)) {
+    for (const part of payload.parts) extractGmailParts(part, out);
+  }
+  return out;
+}
+
+async function syncProviderForUser(provider, syncCode, accessToken, env) {
+  const allFound = [];
+  if (provider === "google") {
+    const q = '(Qantas OR Virgin OR Alliance OR "Network Aviation" OR CTM OR FCM) (flight OR booking OR itinerary OR confirmation) newer_than:14d';
+    const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}&maxResults=15`;
+    const listRes = await fetch(listUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!listRes.ok) return 0;
+    const listData = await listRes.json();
+    const msgs = Array.isArray(listData.messages) ? listData.messages : [];
+    for (const m of msgs) {
+      const msgRes = await fetch(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(m.id)}?format=full`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!msgRes.ok) continue;
+      const msgData = await msgRes.json();
+      const subj =
+        (msgData.payload?.headers || []).find((h) => h.name?.toLowerCase() === "subject")?.value || "";
+      const parts = extractGmailParts(msgData.payload);
+      const parsed = extractFlightsFromText(`${subj}\n${parts.join("\n")}`);
+      for (const f of parsed) {
+        f.source = "gmail-auto-import";
+        allFound.push(f);
+      }
+    }
+  } else if (provider === "microsoft") {
+    const search = '"(Qantas OR Virgin OR Alliance OR Network Aviation OR CTM OR FCM) AND (flight OR booking OR itinerary)"';
+    const url = `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(search)}&$top=15&$select=subject,receivedDateTime,body`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    if (!res.ok) return 0;
+    const data = await res.json();
+    const cutoff = Date.now() - 14 * 86400000;
+    const msgs = Array.isArray(data.value) ? data.value : [];
+    for (const m of msgs) {
+      if (m.receivedDateTime && Date.parse(m.receivedDateTime) < cutoff) continue;
+      const parsed = extractFlightsFromText(`${m.subject || ""}\n${m.body?.content || ""}`);
+      for (const f of parsed) {
+        f.source = "outlook-auto-import";
+        allFound.push(f);
+      }
+    }
+  }
+  return mergeFlightsIntoKV(syncCode, allFound, env);
+}
+
+async function refreshAccessToken(provider, refreshToken, env) {
+  if (provider === "google") {
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: env.GOOGLE_CLIENT_ID || "",
+        client_secret: env.GOOGLE_CLIENT_SECRET || "",
+        refresh_token: refreshToken,
+        grant_type: "refresh_token"
+      })
+    });
+    return res.json();
+  }
+  const res = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.MS_CLIENT_ID || "",
+      client_secret: env.MS_CLIENT_SECRET || "",
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+      scope: "offline_access Mail.Read"
+    })
+  });
+  return res.json();
+}
+
 export default {
   // Inbound Email Worker handler (Cloudflare Email Routing -> Send to Worker)
   async email(message, env, ctx) {
@@ -323,9 +497,47 @@ export default {
     }
   },
 
-  // Cron trigger: check upcoming flights for T-80h seat drop & T-24h check-in alerts
+  // Cron trigger: 1) sync connected Gmail/Outlook inboxes, 2) send T-80h & T-24h push alerts
   async scheduled(event, env, ctx) {
-    if (!env.SWINGMATE_KV || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+    if (!env.SWINGMATE_KV) return;
+
+    // 1. Poll connected OAuth inboxes
+    let oauthCursor;
+    do {
+      const oList = await env.SWINGMATE_KV.list({ prefix: "oauth:", cursor: oauthCursor });
+      oauthCursor = oList.list_complete ? undefined : oList.cursor;
+      for (const item of oList.keys) {
+        const parts = item.name.split(":");
+        if (parts.length !== 3) continue;
+        const provider = parts[1];
+        const code = parts[2];
+        if ((provider === "google" && (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)) ||
+            (provider === "microsoft" && (!env.MS_CLIENT_ID || !env.MS_CLIENT_SECRET))) {
+          continue;
+        }
+        try {
+          const rec = await env.SWINGMATE_KV.get(item.name, "json");
+          const refreshTok = await decryptSecret(rec?.encRefresh, env);
+          if (!refreshTok) continue;
+          const tokData = await refreshAccessToken(provider, refreshTok, env);
+          if (tokData.error === "invalid_grant") {
+            await env.SWINGMATE_KV.delete(item.name);
+            continue;
+          }
+          if (!tokData.access_token) continue;
+          if (tokData.refresh_token && tokData.refresh_token !== refreshTok) {
+            rec.encRefresh = await encryptSecret(tokData.refresh_token, env);
+            await env.SWINGMATE_KV.put(item.name, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 365 });
+          }
+          await syncProviderForUser(provider, code, tokData.access_token, env);
+        } catch (err) {
+          console.error(JSON.stringify({ event: "oauth_cron_error", provider, code, error: String(err) }));
+        }
+      }
+    } while (oauthCursor);
+
+    // 2. Send T-80h & T-24h Web Push alerts
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
     const now = Date.now();
     let cursor;
 
@@ -394,7 +606,7 @@ export default {
   },
 
   // HTTP handler: API routes + Static Assets fallback
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
       return json({ ok: true });
@@ -406,8 +618,263 @@ export default {
         ok: true,
         emailSync: Boolean(env.SWINGMATE_KV),
         pushEnabled: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+        aiEnabled: Boolean(env.AI),
         emailDomain: env.EMAIL_DOMAIN || "8368872.xyz"
       });
+    }
+
+    // OAuth: Start Google / Gmail
+    if (url.pathname === "/api/auth/google" && request.method === "GET") {
+      const code = (url.searchParams.get("code") || "").toLowerCase();
+      if (!validCode(code) || !env.SWINGMATE_KV) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=invalid_code`, 302);
+      }
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=not_configured`, 302);
+      }
+      const nonce = crypto.randomUUID();
+      await env.SWINGMATE_KV.put(
+        `oauth_state:${nonce}`,
+        JSON.stringify({ syncCode: code, provider: "google" }),
+        { expirationTtl: 600 }
+      );
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", env.GOOGLE_CLIENT_ID);
+      authUrl.searchParams.set("redirect_uri", `${url.origin}/api/auth/google/callback`);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "https://www.googleapis.com/auth/gmail.readonly");
+      authUrl.searchParams.set("access_type", "offline");
+      authUrl.searchParams.set("prompt", "consent");
+      authUrl.searchParams.set("state", nonce);
+      return Response.redirect(authUrl.toString(), 302);
+    }
+
+    // OAuth: Google Callback
+    if (url.pathname === "/api/auth/google/callback" && request.method === "GET") {
+      const authCode = url.searchParams.get("code");
+      const nonce = url.searchParams.get("state");
+      if (!authCode || !nonce || !env.SWINGMATE_KV) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=cancelled`, 302);
+      }
+      const st = await env.SWINGMATE_KV.get(`oauth_state:${nonce}`, "json");
+      await env.SWINGMATE_KV.delete(`oauth_state:${nonce}`);
+      if (!st || st.provider !== "google" || !validCode(st.syncCode)) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=cancelled`, 302);
+      }
+      const tokRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: authCode,
+          client_id: env.GOOGLE_CLIENT_ID || "",
+          client_secret: env.GOOGLE_CLIENT_SECRET || "",
+          redirect_uri: `${url.origin}/api/auth/google/callback`,
+          grant_type: "authorization_code"
+        })
+      });
+      const tokData = await tokRes.json();
+      if (!tokData.access_token) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=token_failed`, 302);
+      }
+      if (tokData.refresh_token) {
+        const encRefresh = await encryptSecret(tokData.refresh_token, env);
+        await env.SWINGMATE_KV.put(
+          `oauth:google:${st.syncCode}`,
+          JSON.stringify({ encRefresh, connectedAt: Date.now() }),
+          { expirationTtl: 60 * 60 * 24 * 365 }
+        );
+      }
+      ctx.waitUntil(syncProviderForUser("google", st.syncCode, tokData.access_token, env));
+      return Response.redirect(`${url.origin}/?tab=Flights&connected=google`, 302);
+    }
+
+    // OAuth: Start Microsoft / Outlook
+    if (url.pathname === "/api/auth/microsoft" && request.method === "GET") {
+      const code = (url.searchParams.get("code") || "").toLowerCase();
+      if (!validCode(code) || !env.SWINGMATE_KV) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=invalid_code`, 302);
+      }
+      if (!env.MS_CLIENT_ID || !env.MS_CLIENT_SECRET) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=not_configured`, 302);
+      }
+      const nonce = crypto.randomUUID();
+      await env.SWINGMATE_KV.put(
+        `oauth_state:${nonce}`,
+        JSON.stringify({ syncCode: code, provider: "microsoft" }),
+        { expirationTtl: 600 }
+      );
+      const authUrl = new URL("https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
+      authUrl.searchParams.set("client_id", env.MS_CLIENT_ID);
+      authUrl.searchParams.set("redirect_uri", `${url.origin}/api/auth/microsoft/callback`);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "offline_access Mail.Read");
+      authUrl.searchParams.set("prompt", "select_account");
+      authUrl.searchParams.set("state", nonce);
+      return Response.redirect(authUrl.toString(), 302);
+    }
+
+    // OAuth: Microsoft Callback
+    if (url.pathname === "/api/auth/microsoft/callback" && request.method === "GET") {
+      const authCode = url.searchParams.get("code");
+      const nonce = url.searchParams.get("state");
+      if (!authCode || !nonce || !env.SWINGMATE_KV) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=cancelled`, 302);
+      }
+      const st = await env.SWINGMATE_KV.get(`oauth_state:${nonce}`, "json");
+      await env.SWINGMATE_KV.delete(`oauth_state:${nonce}`);
+      if (!st || st.provider !== "microsoft" || !validCode(st.syncCode)) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=cancelled`, 302);
+      }
+      const tokRes = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: authCode,
+          client_id: env.MS_CLIENT_ID || "",
+          client_secret: env.MS_CLIENT_SECRET || "",
+          redirect_uri: `${url.origin}/api/auth/microsoft/callback`,
+          grant_type: "authorization_code",
+          scope: "offline_access Mail.Read"
+        })
+      });
+      const tokData = await tokRes.json();
+      if (!tokData.access_token) {
+        return Response.redirect(`${url.origin}/?tab=Flights&auth_err=token_failed`, 302);
+      }
+      if (tokData.refresh_token) {
+        const encRefresh = await encryptSecret(tokData.refresh_token, env);
+        await env.SWINGMATE_KV.put(
+          `oauth:microsoft:${st.syncCode}`,
+          JSON.stringify({ encRefresh, connectedAt: Date.now() }),
+          { expirationTtl: 60 * 60 * 24 * 365 }
+        );
+      }
+      ctx.waitUntil(syncProviderForUser("microsoft", st.syncCode, tokData.access_token, env));
+      return Response.redirect(`${url.origin}/?tab=Flights&connected=microsoft`, 302);
+    }
+
+    // OAuth status: GET /api/auth/status/:syncCode
+    const mAuthStatus = url.pathname.match(/^\/api\/auth\/status\/([a-z0-9-]{6,32})$/i);
+    if (mAuthStatus && request.method === "GET") {
+      if (!env.SWINGMATE_KV) return json({ google: false, microsoft: false });
+      const code = mAuthStatus[1].toLowerCase();
+      const [gRec, mRec] = await Promise.all([
+        env.SWINGMATE_KV.get(`oauth:google:${code}`),
+        env.SWINGMATE_KV.get(`oauth:microsoft:${code}`)
+      ]);
+      return json({
+        google: Boolean(gRec),
+        microsoft: Boolean(mRec),
+        googleConfigured: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+        microsoftConfigured: Boolean(env.MS_CLIENT_ID && env.MS_CLIENT_SECRET)
+      });
+    }
+
+    // OAuth disconnect: POST /api/auth/disconnect/:syncCode
+    const mAuthDisc = url.pathname.match(/^\/api\/auth\/disconnect\/([a-z0-9-]{6,32})$/i);
+    if (mAuthDisc && request.method === "POST") {
+      if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
+      const code = mAuthDisc[1].toLowerCase();
+      let provider = "all";
+      try {
+        const body = JSON.parse(await readBoundedText(request.body, 1024));
+        if (body && body.provider) provider = body.provider;
+      } catch {}
+      if (provider === "google" || provider === "all") {
+        await env.SWINGMATE_KV.delete(`oauth:google:${code}`);
+      }
+      if (provider === "microsoft" || provider === "all") {
+        await env.SWINGMATE_KV.delete(`oauth:microsoft:${code}`);
+      }
+      return json({ ok: true });
+    }
+
+    // Workers AI Screenshot Parser: POST /api/parse-screenshot
+    if (url.pathname === "/api/parse-screenshot" && request.method === "POST") {
+      if (!env.AI) return json({ error: "Image reader not configured" }, 503);
+      const raw = await readBoundedText(request.body, MAX_IMAGE_BYTES);
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return json({ error: "Invalid request" }, 400);
+      }
+      const dataUrl = body?.imageDataUrl;
+      if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
+        return json({ error: "Missing image" }, 400);
+      }
+      const promptText =
+        'Extract the flight booking from this screenshot. Reply ONLY with a single JSON object with keys: number (e.g. "QF1862"), airline (e.g. "Qantas"), pnr (6-char booking code or ""), origin (3-letter airport code like "PER"), destination (3-letter airport code like "KTA"), departureDate ("YYYY-MM-DD"), departureTime ("HH:MM" 24h), arrivalTime ("HH:MM" 24h). If no flight is visible, reply with {}.';
+      let aiText = "";
+      try {
+        const res = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: promptText },
+                { type: "image_url", image_url: { url: dataUrl } }
+              ]
+            }
+          ],
+          max_tokens: 300
+        });
+        aiText = res?.response || res?.choices?.[0]?.message?.content || "";
+      } catch {
+        try {
+          const b64 = dataUrl.split(",")[1] || "";
+          const bin = atob(b64);
+          const bytes = new Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const res2 = await env.AI.run("@cf/llava-hf/llava-1.5-7b-hf", {
+            image: bytes,
+            prompt: promptText,
+            max_tokens: 300
+          });
+          aiText = res2?.description || res2?.response || "";
+        } catch (err2) {
+          return json({ error: "Could not read screenshot", detail: String(err2) }, 500);
+        }
+      }
+
+      let flight = null;
+      try {
+        const jm = aiText.match(/\{[\s\S]*\}/);
+        if (jm) {
+          const obj = JSON.parse(jm[0]);
+          if (obj && (obj.number || (obj.origin && obj.destination))) {
+            const code = String(obj.number || "").slice(0, 2).toUpperCase();
+            flight = {
+              id: crypto.randomUUID(),
+              direction: String(obj.destination || "").toUpperCase() === "PER" ? "out" : "in",
+              airline: obj.airline || AIRLINE_MAP[code] || "FIFO",
+              number: String(obj.number || "FLIGHT").toUpperCase().replace(/\s+/g, ""),
+              pnr: String(obj.pnr || "").toUpperCase().slice(0, 8),
+              origin: String(obj.origin || "PER").toUpperCase().slice(0, 4),
+              destination: String(obj.destination || "SITE").toUpperCase().slice(0, 4),
+              departureDate: /^\d{4}-\d{2}-\d{2}$/.test(obj.departureDate || "")
+                ? obj.departureDate
+                : new Date().toISOString().slice(0, 10),
+              departureTime: /^\d{2}:\d{2}$/.test(obj.departureTime || "") ? obj.departureTime : "06:00",
+              arrivalDate: /^\d{4}-\d{2}-\d{2}$/.test(obj.departureDate || "")
+                ? obj.departureDate
+                : new Date().toISOString().slice(0, 10),
+              arrivalTime: /^\d{2}:\d{2}$/.test(obj.arrivalTime || "") ? obj.arrivalTime : "08:00",
+              source: "screenshot"
+            };
+          }
+        }
+      } catch {}
+
+      if (!flight) {
+        const fallback = extractFlightsFromText(aiText);
+        if (fallback.length > 0) {
+          flight = fallback[0];
+          flight.source = "screenshot";
+        }
+      }
+      if (!flight) return json({ error: "Could not read a flight from that screenshot" }, 422);
+      return json({ flight });
     }
 
     // Silent Auto-Sync: GET/PUT /api/state/:syncCode

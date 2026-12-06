@@ -749,6 +749,19 @@
       }
 
       var state = load();
+      var authStatus = { google: false, microsoft: false, googleConfigured: true, microsoftConfigured: true };
+      function refreshAuthStatus() {
+        if (!navigator.onLine || !state.syncCode) return;
+        fetch("./api/auth/status/" + encodeURIComponent(state.syncCode))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && typeof d.google === "boolean") {
+              authStatus = d;
+              if (state.tab === "Flights") render();
+            }
+          })
+          .catch(function () {});
+      }
       var _syncTimer = null;
       function pushStateSilent() {
         if (!navigator.onLine || !state.syncCode) return;
@@ -1179,8 +1192,8 @@
             a: "Open SwingMate in Safari (not inside Messenger or WhatsApp). Tap the Share button at the bottom of your screen, scroll down and tap Add to Home Screen, then tap Add. Open it from your Home Screen icon and it runs full-screen like a real app."
           },
           {
-            q: "How do I auto-forward Qantas / Virgin / charter flight emails?",
-            a: "Go to the Flights tab and tap Copy my flight email. In Gmail or Outlook, set up an auto-forward rule for emails from Qantas, Virgin, CTM, or FCM to that address. Every time a new booking lands in your inbox, SwingMate picks it up automatically."
+            q: "How do I auto-add Qantas / Virgin / charter flight emails?",
+            a: "Go to the Flights tab and tap Connect Gmail or Connect Outlook. SwingMate only checks for flight bookings and brings them in automatically. If you prefer not to link your email, just tap Upload flight screenshot or Save SwingMate to Contacts so you can forward any booking email in two taps."
           },
           {
             q: "What is the 80-hour Qantas seat drop and why does it matter?",
@@ -1384,15 +1397,24 @@
         var fwdAddr = "flights+" + state.syncCode + "@" + defaultDomain;
         return (
           '<div class="tile hero span-12">' +
-            '<div class="tile-head"><div><div class="eyebrow">AUTO-IMPORT</div><h2>Auto-add flights from your email</h2></div><button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button></div>' +
-            '<ol class="steps-list">' +
-              '<li class="step-row"><span class="step-num">1</span><span>Tap <strong>Copy my flight email</strong> below.</span></li>' +
-              '<li class="step-row"><span class="step-num">2</span><span>In Gmail or Outlook, set an auto-forward rule for Qantas, Virgin, CTM, or FCM emails to that address.</span></li>' +
-              '<li class="step-row"><span class="step-num">3</span><span>New flights show up here automatically—nothing else to type.</span></li>' +
-            '</ol>' +
-            '<div class="row-item" style="flex-wrap:wrap;">' +
-              '<code style="font-size:0.86rem;color:var(--accent);word-break:break-all;">' + esc(fwdAddr) + '</code>' +
-              '<button type="button" class="btn btn-primary btn-sm" id="copy-fwd-addr" data-addr="' + esc(fwdAddr) + '">Copy my flight email</button>' +
+            '<div class="tile-head"><div><div class="eyebrow">AUTO-SYNC FLIGHTS</div><h2>Auto-sync flights</h2></div><button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button></div>' +
+            '<p class="sub-txt">Link your inbox once and SwingMate grabs your Qantas, Virgin, and charter bookings automatically.</p>' +
+            '<div style="display:grid;gap:0.65rem;">' +
+              '<div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">' +
+                (authStatus.google
+                  ? '<span class="badge rr" style="min-height:48px;padding:0 1rem;font-size:0.86rem;">✓ Gmail Connected · Auto-importing</span><button type="button" class="btn btn-secondary btn-sm" data-disconnect-auth="google">Disconnect Gmail</button>'
+                  : '<a class="btn btn-primary" href="./api/auth/google?code=' + encodeURIComponent(state.syncCode) + '">Connect Gmail</a>') +
+                (authStatus.microsoft
+                  ? '<span class="badge rr" style="min-height:48px;padding:0 1rem;font-size:0.86rem;">✓ Outlook Connected · Auto-importing</span><button type="button" class="btn btn-secondary btn-sm" data-disconnect-auth="microsoft">Disconnect Outlook</button>'
+                  : '<a class="btn btn-primary" href="./api/auth/microsoft?code=' + encodeURIComponent(state.syncCode) + '">Connect Outlook / Hotmail</a>') +
+              '</div>' +
+              '<div style="padding-top:0.65rem;border-top:1px solid var(--border);display:grid;gap:0.5rem;">' +
+                '<span class="sub-txt" style="font-size:0.8rem;font-weight:600;">Don\'t want to link your email?</span>' +
+                '<div style="display:flex;gap:0.55rem;flex-wrap:wrap;">' +
+                  '<label class="btn btn-secondary" style="cursor:pointer;" id="ss-lbl">📷 Upload flight screenshot<input id="ss-in" type="file" accept="image/*" hidden></label>' +
+                  '<button type="button" class="btn btn-secondary" id="save-vcard-btn" data-addr="' + esc(fwdAddr) + '">👤 Save SwingMate to Contacts</button>' +
+                '</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
 
@@ -1729,8 +1751,41 @@
           return;
         }
 
-        if (e.target.id === "copy-fwd-addr") {
-          copyText(e.target.getAttribute("data-addr"), "Flight email copied");
+        if (e.target.id === "save-vcard-btn") {
+          var vAddr = e.target.getAttribute("data-addr") || ("flights+" + state.syncCode + "@8368872.xyz");
+          var vcf = [
+            "BEGIN:VCARD",
+            "VERSION:3.0",
+            "FN:SwingMate Flights",
+            "N:Flights;SwingMate;;;",
+            "EMAIL;TYPE=INTERNET:" + vAddr,
+            "NOTE:Forward Qantas, Virgin, or charter flight emails here to add them to SwingMate.",
+            "END:VCARD"
+          ].join("\r\n");
+          downloadFile(vcf, "SwingMate-Flights.vcf", "text/vcard;charset=utf-8");
+          toast("Contact card saved — open it to add SwingMate to Contacts");
+          return;
+        }
+
+        var dAuth = e.target.closest("[data-disconnect-auth]");
+        if (dAuth) {
+          var prov = dAuth.getAttribute("data-disconnect-auth");
+          dAuth.disabled = true;
+          fetch("./api/auth/disconnect/" + encodeURIComponent(state.syncCode), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider: prov })
+          })
+            .then(function () {
+              if (prov === "google") authStatus.google = false;
+              if (prov === "microsoft") authStatus.microsoft = false;
+              render();
+              toast("Email disconnected");
+            })
+            .catch(function () {
+              toast("Could not disconnect right now — check your signal");
+              dAuth.disabled = false;
+            });
           return;
         }
 
@@ -1748,7 +1803,24 @@
               .finally(function () {
                 state.pushAlerts = false;
                 save();
-                render();
+                /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
+      render();
+      refreshAuthStatus();
                 toast("Lock-screen alerts turned off");
               });
             return;
@@ -1788,7 +1860,24 @@
             if (!r.ok) throw new Error("savefail");
             state.pushAlerts = true;
             save();
-            render();
+            /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
+      render();
+      refreshAuthStatus();
             toast("Lock-screen alerts turned on");
           }).catch(function (err) {
             if (err && err.message === "denied") toast("Allow notifications in your phone Settings to turn this on");
@@ -1825,7 +1914,24 @@
 
         if (e.target.id === "exit-partner-view") {
           window.location.hash = "";
-          render();
+          /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
+      render();
+      refreshAuthStatus();
           return;
         }
 
@@ -1873,6 +1979,59 @@
             }
           };
           r.readAsText(e.target.files[0]); e.target.value = "";
+        }
+        if (e.target.id === "ss-in" && e.target.files[0]) {
+          var file = e.target.files[0];
+          e.target.value = "";
+          var lbl = document.getElementById("ss-lbl");
+          if (lbl) lbl.style.opacity = "0.6";
+          toast("Reading flight from screenshot…");
+          var imgReader = new FileReader();
+          imgReader.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+              var maxDim = 1280;
+              var w = img.width, h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+                else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+              }
+              var canvas = document.createElement("canvas");
+              canvas.width = w; canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+              fetch("./api/parse-screenshot", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ imageDataUrl: dataUrl })
+              })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                .then(function (res) {
+                  if (!res.ok || !res.data || !res.data.flight) {
+                    toast("Couldn't spot a flight in that screenshot — try a clearer crop");
+                    return;
+                  }
+                  var fl = res.data.flight;
+                  state.flights.push(fl);
+                  save();
+                  render();
+                  toast("Added " + fl.number + " from screenshot");
+                })
+                .catch(function () {
+                  toast("Could not read screenshot right now — check your signal");
+                })
+                .finally(function () {
+                  if (lbl) lbl.style.opacity = "1";
+                });
+            };
+            img.onerror = function () {
+              if (lbl) lbl.style.opacity = "1";
+              toast("Could not open that image");
+            };
+            img.src = String(imgReader.result || "");
+          };
+          imgReader.readAsDataURL(file);
+          return;
         }
         if (e.target.id === "imp-json" && e.target.files[0]) {
           var r2 = new FileReader();
@@ -1940,12 +2099,46 @@
               if (doc && doc.state && doc.state.roster) {
                 state = Object.assign(freshState(), doc.state, { syncCode: newCode, updatedAt: doc.updatedAt || Date.now() });
                 save(true);
-                render();
+                /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
+      render();
+      refreshAuthStatus();
                 toast("Device linked — your data is loaded");
               } else {
                 state.syncCode = newCode;
                 save();
-                render();
+                /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
+      render();
+      refreshAuthStatus();
                 toast("Link code updated");
               }
             })
@@ -1967,7 +2160,24 @@
         });
       }
 
+      /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
       render();
+      refreshAuthStatus();
 
       /* Silent background sync on startup */
       if (navigator.onLine && state.syncCode) {
@@ -1977,7 +2187,24 @@
             if (doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
               state = Object.assign(freshState(), doc.state, { syncCode: state.syncCode, updatedAt: doc.updatedAt });
               save(true);
-              render();
+              /* Handle OAuth redirect query params */
+      (function () {
+        var qs = new URLSearchParams(window.location.search);
+        var qTab = qs.get("tab");
+        var conn = qs.get("connected");
+        var aErr = qs.get("auth_err");
+        if (qTab === "Flights") state.tab = "Flights";
+        if (conn || aErr || qTab) {
+          try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
+        }
+        if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
+        else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
+        else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
+        else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+      })();
+
+      render();
+      refreshAuthStatus();
             }
           })
           .catch(function () {});

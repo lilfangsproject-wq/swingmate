@@ -27,6 +27,9 @@
     "VAPID_PUBLIC_KEY": "BOCtA7VylPcbAIJnzT124th_JnmkT3mZECc_ZanOwo2V99LerxJKiEJ4qrgY256vKIwhQmxwh3CsU7gbFVKGx-4",
     "VAPID_SUBJECT": "mailto:alerts@8368872.xyz"
   },
+  "ai": {
+    "binding": "AI"
+  },
   "kv_namespaces": [
     {
       "binding": "SWINGMATE_KV",
