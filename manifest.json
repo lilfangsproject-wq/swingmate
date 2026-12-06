@@ -1,8 +1,8 @@
 {
   "name": "SwingMate \u2014 FIFO Companion",
   "short_name": "SwingMate",
-  "start_url": "/swingmate/",
-  "scope": "/swingmate/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0d0e11",
   "theme_color": "#0d0e11",

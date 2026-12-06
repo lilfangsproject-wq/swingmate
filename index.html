@@ -339,29 +339,34 @@
       align-items: center;
       justify-content: center;
       gap: 0.4rem;
-      padding: 0.6rem 0.95rem;
-      border-radius: 0.8rem;
-      font-size: 0.85rem;
-      font-weight: 650;
+      min-height: 48px;
+      padding: 0.65rem 1.05rem;
+      border-radius: 0.85rem;
+      font-size: 0.9rem;
+      font-weight: 700;
       white-space: nowrap;
       text-decoration: none;
     }
     .btn-primary { background: var(--accent-strong); color: var(--accent-text); }
     .btn-secondary { background: var(--card-inner); border: 1px solid var(--border); color: var(--text); }
-    .btn-ghost { color: var(--accent); padding: 0.35rem 0.6rem; border-radius: 0.55rem; font-size: 0.8rem; }
+    .btn-ghost { color: var(--accent); min-height: 48px; padding: 0.45rem 0.75rem; border-radius: 0.65rem; font-size: 0.84rem; font-weight: 650; }
     .btn-danger { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red); }
-    .btn-sm { padding: 0.45rem 0.75rem; font-size: 0.78rem; border-radius: 0.65rem; }
+    .btn-sm { min-height: 48px; padding: 0.55rem 0.9rem; font-size: 0.84rem; border-radius: 0.75rem; }
 
     /* Chips & Forms */
     .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
     .chip {
-      padding: 0.42rem 0.8rem;
+      min-height: 48px;
+      padding: 0.5rem 0.95rem;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--card-inner);
-      font-size: 0.8rem;
+      font-size: 0.84rem;
       font-weight: 650;
       color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .chip.active { background: var(--amber-bg); border-color: var(--border-hi); color: var(--accent); }
 
@@ -425,8 +430,45 @@
     .cal-day.site { background: var(--amber-bg); border-color: var(--amber-border); }
     .cal-day.rr { background: var(--green-bg); border-color: var(--green-border); }
     .cal-day.today { border-color: var(--text); }
+    .cal-day.pubhol { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--amber-border); }
     .cal-day.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
     .cal-dot { position: absolute; top: 0.32rem; right: 0.32rem; width: 0.38rem; height: 0.38rem; border-radius: 999px; background: var(--accent); }
+    .cal-hol { position: absolute; bottom: 0.28rem; right: 0.3rem; font-size: 0.6rem; font-weight: 800; color: var(--accent); }
+
+    /* FAQ Accordion (matching iphone-sharing.html) */
+    .faq-list { display: grid; gap: 0.65rem; }
+    details.faq-item {
+      border-radius: 0.95rem;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      padding: 0.9rem 1rem;
+      transition: border-color 0.18s ease;
+    }
+    details.faq-item[open] {
+      border-color: var(--border-hi);
+      background: var(--card-2);
+    }
+    details.faq-item summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--text);
+      min-height: 36px;
+    }
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    details.faq-item summary .chev { color: var(--dim); transition: transform 0.2s ease; flex-shrink: 0; }
+    details.faq-item[open] summary .chev { transform: rotate(180deg); color: var(--accent); }
+    details.faq-item p { margin: 0.65rem 0 0; font-size: 0.87rem; color: var(--muted); line-height: 1.5; }
+
+    /* 3-Step Guide */
+    .steps-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+    .step-row { display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.86rem; color: var(--muted); }
+    .step-num { width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--accent); font-weight: 800; font-size: 0.76rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
     /* Flight Route */
     .route { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; }
@@ -641,6 +683,8 @@
           setupDone: false,
           syncCode: genSyncCode(),
           emailDomain: "",
+          updatedAt: 0,
+          pushAlerts: false,
           roster: {
             label: "2/1",
             onDays: 14,
@@ -660,6 +704,7 @@
             regularHoursPerDay: 8,
             overtimeHoursPerDay: 4,
             overtimeMultiplier: 1.5,
+            pubHolMultiplier: 2.5,
             dailyAllowance: 0,
             nightUplift: 0,
             superRate: 12,
@@ -691,6 +736,8 @@
             setupDone: !!p.setupDone,
             syncCode: p.syncCode || d.syncCode,
             emailDomain: p.emailDomain || "",
+            updatedAt: Number(p.updatedAt) || 0,
+            pushAlerts: !!p.pushAlerts,
             roster: Object.assign({}, d.roster, p.roster || {}),
             pay: Object.assign({}, d.pay, p.pay || {}),
             flights: Array.isArray(p.flights) ? p.flights : [],
@@ -702,7 +749,23 @@
       }
 
       var state = load();
-      function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
+      var _syncTimer = null;
+      function pushStateSilent() {
+        if (!navigator.onLine || !state.syncCode) return;
+        clearTimeout(_syncTimer);
+        _syncTimer = setTimeout(function () {
+          fetch("./api/state/" + encodeURIComponent(state.syncCode), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: state, updatedAt: state.updatedAt })
+          }).catch(function () {});
+        }, 1200);
+      }
+      function save(skipRemote) {
+        if (!skipRemote) state.updatedAt = Date.now();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        if (!skipRemote) pushStateSilent();
+      }
 
       function toast(msg) {
         var el = document.getElementById("toast");
@@ -740,6 +803,91 @@
         };
       }
 
+      /* WA Public Holidays */
+      var _waHolCache = {};
+      function getWAPublicHolidays(year) {
+        if (_waHolCache[year]) return _waHolCache[year];
+        var h = {};
+        function addH(d, name) { h[toISO(d)] = name; }
+        function subWeekend(m, day, name) {
+          var d = new Date(year, m, day);
+          addH(d, name);
+          var dw = d.getDay();
+          if (dw === 6) addH(new Date(year, m, day + 2), name + " (Observed)");
+          else if (dw === 0) addH(new Date(year, m, day + 1), name + " (Observed)");
+        }
+        function nthWeekday(m, weekday, n) {
+          var d = new Date(year, m, 1);
+          var diff = (weekday - d.getDay() + 7) % 7;
+          d.setDate(1 + diff + (n - 1) * 7);
+          return d;
+        }
+        function lastWeekday(m, weekday) {
+          var d = new Date(year, m + 1, 0);
+          var diff = (d.getDay() - weekday + 7) % 7;
+          d.setDate(d.getDate() - diff);
+          return d;
+        }
+        function easterSunday(y) {
+          var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+          var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), hh = (19 * a + b - d - g + 15) % 30;
+          var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - hh - k) % 7;
+          var m = Math.floor((a + 11 * hh + 22 * l) / 451);
+          var mo = Math.floor((hh + l - 7 * m + 114) / 31) - 1;
+          var dy = ((hh + l - 7 * m + 114) % 31) + 1;
+          return new Date(y, mo, dy);
+        }
+
+        subWeekend(0, 1, "New Year's Day");
+        subWeekend(0, 26, "Australia Day");
+        addH(nthWeekday(2, 1, 1), "Labour Day (WA)");
+        var es = easterSunday(year);
+        addH(new Date(year, es.getMonth(), es.getDate() - 2), "Good Friday");
+        addH(new Date(year, es.getMonth(), es.getDate() - 1), "Easter Saturday");
+        addH(es, "Easter Sunday");
+        addH(new Date(year, es.getMonth(), es.getDate() + 1), "Easter Monday");
+        subWeekend(3, 25, "ANZAC Day");
+        addH(nthWeekday(5, 1, 1), "WA Day");
+        addH(lastWeekday(8, 1), "King's Birthday (WA)");
+
+        var xmas = new Date(year, 11, 25);
+        var box = new Date(year, 11, 26);
+        addH(xmas, "Christmas Day");
+        addH(box, "Boxing Day");
+        if (xmas.getDay() === 6) {
+          addH(new Date(year, 11, 27), "Christmas Day (Observed)");
+          addH(new Date(year, 11, 28), "Boxing Day (Observed)");
+        } else if (xmas.getDay() === 0) {
+          addH(new Date(year, 11, 27), "Christmas Day (Observed)");
+        } else if (box.getDay() === 6) {
+          addH(new Date(year, 11, 28), "Boxing Day (Observed)");
+        }
+
+        _waHolCache[year] = h;
+        return h;
+      }
+
+      function getWAHoliday(iso) {
+        var yr = Number((iso || "").slice(0, 4));
+        if (!yr) return "";
+        return getWAPublicHolidays(yr)[iso] || "";
+      }
+
+      function countOnSiteHolidaysNextYear() {
+        var today = todayISO();
+        var count = 0;
+        var list = [];
+        for (var i = 0; i < 365; i++) {
+          var iso = addDays(today, i);
+          var hol = getWAHoliday(iso);
+          if (hol && dayInfo(iso).onSite) {
+            count++;
+            list.push({ iso: iso, name: hol });
+          }
+        }
+        return { count: count, list: list };
+      }
+
       function calcPay() {
         var p = state.pay;
         var on = Math.max(1, Number(state.roster.onDays) || 14);
@@ -752,7 +900,10 @@
         var daily = base + Math.max(0, Number(p.dailyAllowance) || 0) + Math.max(0, Number(p.nightUplift) || 0);
         var swingGross = daily * on;
         var swingsYr = 365 / cyc;
-        var yrGross = swingGross * swingsYr;
+        var phInfo = countOnSiteHolidaysNextYear();
+        var phMult = Math.max(1, Number(p.pubHolMultiplier) || 2.5);
+        var phBonusYr = phInfo.count * base * (phMult - 1);
+        var yrGross = (swingGross * swingsYr) + phBonusYr;
         var yrSuper = (base * on * swingsYr) * (Math.max(0, Number(p.superRate) || 12) / 100);
         var tax = 0;
         if (yrGross > 190000) tax = 51638 + (yrGross - 190000) * 0.45;
@@ -761,7 +912,7 @@
         else if (yrGross > 18200) tax = (yrGross - 18200) * 0.16;
         tax += yrGross * 0.02;
         var yrNet = Math.max(0, yrGross - tax);
-        return { daily: daily, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGross, yrNet: yrNet, yrSuper: yrSuper };
+        return { daily: daily, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGross, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list };
       }
 
       /* Marginal tax rate helper for EOFY deduction estimate */
@@ -794,7 +945,7 @@
 
       function buildFlightSniperICS(f) {
         var al = flightAlerts(f);
-        var pnrTxt = f.pnr ? (" PNR: " + f.pnr) : "";
+        var pnrTxt = f.pnr ? (" Booking code: " + f.pnr) : "";
         var lines = [
           "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//SeatSniper//EN",
           "BEGIN:VEVENT",
@@ -887,7 +1038,7 @@
             dt = toISO(new Date(dm[3] ? Number(dm[3]) : new Date().getFullYear(), mo[dm[2].toLowerCase().slice(0,3)], Number(dm[1])));
           }
         }
-        var pnrM = c.match(/(?:ref|pnr|booking|confirmation)[:\s#-]*([A-Z0-9]{6})\b/i);
+        var pnrM = c.match(/\b(?:booking\s*(?:reference|ref|code)|reference|ref|pnr|confirmation(?:\s*number)?|record\s*locator)\b[:\s#-]+([A-Z0-9]{6})\b/i);
         return {
           id: uid(),
           pnr: pnrM ? pnrM[1].toUpperCase() : "",
@@ -964,7 +1115,7 @@
               '<div class="field"><label for="m-fdir">Direction</label><select id="m-fdir"><option value="in">Fly in to site</option><option value="out">Fly home</option></select></div>' +
               '<div class="field"><label for="m-fnum">Flight #</label><input id="m-fnum" type="text" placeholder="QF1862" required></div>' +
             '</div>' +
-            '<div class="field"><label for="m-fpnr">Booking Ref / PNR (optional — for Qantas seat sniper)</label><input id="m-fpnr" type="text" maxlength="8" placeholder="e.g. 6X9K2P"></div>' +
+            '<div class="field"><label for="m-fpnr">Booking code (6 letters/numbers, optional)</label><input id="m-fpnr" type="text" maxlength="8" placeholder="e.g. 6X9K2P"></div>' +
             '<div class="grid-2">' +
               '<div class="field"><label for="m-forig">From</label><input id="m-forig" type="text" maxlength="4" value="' + esc(state.roster.homeAirport || "PER") + '" required></div>' +
               '<div class="field"><label for="m-fdest">To</label><input id="m-fdest" type="text" maxlength="4" value="' + esc(state.roster.siteAirport || "") + '" placeholder="KTA" required></div>' +
@@ -1018,6 +1169,42 @@
         var cols = { pilbara: "#0b0c0f", oled: "#000000", midnight: "#090e17", daylight: "#f2f3f5" };
         var m = document.getElementById("meta-theme-color");
         if (m) m.setAttribute("content", cols[th] || "#0b0c0f");
+      }
+
+      function renderFAQ() {
+        var chev = '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>';
+        var items = [
+          {
+            q: "How do I add this to my iPhone Home Screen with no Safari bars?",
+            a: "Open SwingMate in Safari (not inside Messenger or WhatsApp). Tap the Share button at the bottom of your screen, scroll down and tap Add to Home Screen, then tap Add. Open it from your Home Screen icon and it runs full-screen like a real app."
+          },
+          {
+            q: "How do I auto-forward Qantas / Virgin / charter flight emails?",
+            a: "Go to the Flights tab and tap Copy my flight email. In Gmail or Outlook, set up an auto-forward rule for emails from Qantas, Virgin, CTM, or FCM to that address. Every time a new booking lands in your inbox, SwingMate picks it up automatically."
+          },
+          {
+            q: "What is the 80-hour Qantas seat drop and why does it matter?",
+            a: "Qantas blocks the best forward aisle and window seats for Platinum flyers until 80 hours before departure. At T-80h they unlock for everyone else — if you jump in right when it opens, you beat the rush and avoid getting stuck in a middle seat."
+          },
+          {
+            q: "How do I share my roster with my partner or family?",
+            a: "Open the Roster tab and tap Partner live link. Text or WhatsApp that link to your partner — they can open it on their phone to see your live countdown and upcoming swings without changing any of your data."
+          },
+          {
+            q: "Does this work offline in camp or on the plane?",
+            a: "Yes. Once you open SwingMate once, your roster, camp room, flights, pay numbers, and checklist are saved right on your phone. Everything works in flight mode or out in camp with zero reception, and syncs quietly when you get signal back."
+          }
+        ];
+        return (
+          '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>Quick Help &amp; FAQs</h2></div>' +
+            '<div class="faq-list">' +
+              items.map(function (it, idx) {
+                return '<details class="faq-item"' + (idx === 0 ? ' open' : '') + '><summary><span>' + esc(it.q) + '</span>' + chev + '</summary><p>' + esc(it.a) + '</p></details>';
+              }).join("") +
+            '</div>' +
+          '</div>'
+        );
       }
 
       /* Views */
@@ -1107,7 +1294,7 @@
               '<button type="button" class="btn btn-primary btn-sm" id="qa-flight">+ Add flight</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="qa-setup">Edit roster</button>' +
-              '<button type="button" class="btn btn-secondary btn-sm" data-tab="Roster">Export .ics</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-tab="Roster">Add swings to iPhone Calendar</button>' +
             '</div>' +
           '</div>' +
           (function () {
@@ -1131,7 +1318,8 @@
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">Bonus R&amp;R stacked</span><strong style="color:var(--green);">+'+(off*2)+' free days</strong></div>' +
               '</div>' +
             '</div>';
-          })()
+          })() +
+          renderFAQ()
         );
       }
 
@@ -1145,13 +1333,18 @@
         var fMap = {}; state.flights.forEach(function(f){ fMap[f.departureDate] = f; });
         var cells = ["M","T","W","T","F","S","S"].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join("");
         for (var b=0; b<dow; b++) cells += '<div class="cal-day empty"></div>';
+        var onSiteHols = [];
         for (var d=1; d<=dim; d++) {
           var iso = toISO(new Date(yr, mo, d));
           var inf = dayInfo(iso);
-          var cls = "cal-day " + (inf.onSite ? "site" : "rr") + (iso===todayISO()?" today":"") + (iso===state.ui.selectedDay?" sel":"");
-          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.onSite ? "D"+inf.day : "R&R") + '</span>' + (fMap[iso] ? '<span class="cal-dot"></span>' : '') + '</button>';
+          var hol = getWAHoliday(iso);
+          var onSiteHol = hol && inf.onSite;
+          if (onSiteHol) onSiteHols.push({ day: d, name: hol });
+          var cls = "cal-day " + (inf.onSite ? "site" : "rr") + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
+          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.onSite ? "D"+inf.day : "R&R") + '</span>' + (fMap[iso] ? '<span class="cal-dot"></span>' : '') + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay);
+        var selHol = getWAHoliday(state.ui.selectedDay);
 
         return (
           '<div class="tile span-12">' +
@@ -1169,12 +1362,13 @@
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>' + esc(mName) + '</h2><div style="display:flex;gap:0.35rem;"><button type="button" class="btn btn-secondary btn-sm" id="c-prev">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next">→</button></div></div>' +
             '<div class="cal-grid">' + cells + '</div>' +
+            (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
             '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
-              '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + (si.onSite ? "On Site (Day "+si.day+")" : "R&amp;R (Day "+si.day+")") + '</span>' +
+              '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + (si.onSite ? "On Site (Day "+si.day+")" : "R&amp;R (Day "+si.day+")") + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
               '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
-                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Export .ics</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Add swings to iPhone Calendar</button>' +
               '</div>' +
             '</div>' +
           '</div>'
@@ -1184,19 +1378,34 @@
       function viewFlights() {
         var sorted = state.flights.slice().sort(function(a,b){return a.departureDate.localeCompare(b.departureDate);});
         var host = window.location.hostname || "";
-        var defaultDomain = (host && host.indexOf("github.io") === -1 && host.indexOf("pages.dev") === -1 && host.indexOf("workers.dev") === -1) ? host : (state.emailDomain || "yourdomain.com");
+        var defaultDomain = (host && host.indexOf("github.io") === -1 && host.indexOf("pages.dev") === -1 && host.indexOf("workers.dev") === -1)
+          ? (host.replace(/^(swingmate|fifo|app)\./i, ""))
+          : (state.emailDomain || "8368872.xyz");
         var fwdAddr = "flights+" + state.syncCode + "@" + defaultDomain;
         return (
           '<div class="tile hero span-12">' +
-            '<div class="tile-head"><div><div class="eyebrow">CLOUDFLARE AUTO-IMPORT</div><h2>Forward bookings to auto-add flights</h2></div><button type="button" class="btn btn-primary btn-sm" id="sync-flights-btn">Sync now</button></div>' +
-            '<p class="sub-txt">Set up a Gmail/Outlook auto-forward rule for Qantas, Virgin, CTM, or FCM emails to your private address below:</p>' +
+            '<div class="tile-head"><div><div class="eyebrow">AUTO-IMPORT</div><h2>Auto-add flights from your email</h2></div><button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button></div>' +
+            '<ol class="steps-list">' +
+              '<li class="step-row"><span class="step-num">1</span><span>Tap <strong>Copy my flight email</strong> below.</span></li>' +
+              '<li class="step-row"><span class="step-num">2</span><span>In Gmail or Outlook, set an auto-forward rule for Qantas, Virgin, CTM, or FCM emails to that address.</span></li>' +
+              '<li class="step-row"><span class="step-num">3</span><span>New flights show up here automatically—nothing else to type.</span></li>' +
+            '</ol>' +
             '<div class="row-item" style="flex-wrap:wrap;">' +
-              '<code style="font-size:0.84rem;color:var(--accent);word-break:break-all;">' + esc(fwdAddr) + '</code>' +
-              '<button type="button" class="btn btn-secondary btn-sm" id="copy-fwd-addr" data-addr="' + esc(fwdAddr) + '">Copy address</button>' +
+              '<code style="font-size:0.86rem;color:var(--accent);word-break:break-all;">' + esc(fwdAddr) + '</code>' +
+              '<button type="button" class="btn btn-primary btn-sm" id="copy-fwd-addr" data-addr="' + esc(fwdAddr) + '">Copy my flight email</button>' +
             '</div>' +
           '</div>' +
+
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">+ Add flight</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">.eml / .ics<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
+            '<div class="tile-head"><div><div class="eyebrow">LOCK-SCREEN ALERTS</div><h2>Remind me when Qantas seats &amp; check-in open</h2></div><span class="badge ' + (state.pushAlerts ? "rr" : "") + '">' + (state.pushAlerts ? "Alerts On" : "Alerts Off") + '</span></div>' +
+            '<p class="sub-txt">Get a real lock-screen ping on your iPhone 80 hours before take-off (when forward Qantas seats unlock) and 24 hours before (when check-in opens).</p>' +
+            '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">' +
+              '<button type="button" class="btn ' + (state.pushAlerts ? "btn-secondary" : "btn-primary") + '" id="toggle-push-btn">' + (state.pushAlerts ? "Turn off lock-screen alerts" : "Turn on lock-screen alerts") + '</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">+ Add flight</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload booking file<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
             (sorted.length === 0 ? (
               '<div class="empty-box"><span>No flights saved yet. Tap <strong>+ Add flight</strong> to paste a Qantas/Virgin email or enter manually.</span></div>'
             ) : sorted.map(function(f){
@@ -1205,20 +1414,21 @@
                 '<div class="route"><div><div class="iata">'+esc(f.origin)+'</div><div class="sub-txt" style="font-size:0.74rem;">'+fmtDate(f.departureDate)+' · '+esc(f.departureTime)+'</div></div><div class="route-bar">✈</div><div style="text-align:right"><div class="iata">'+esc(f.destination)+'</div><div class="sub-txt" style="font-size:0.74rem;">Arr '+esc(f.arrivalTime)+'</div></div></div>' +
                 (function () {
                   var al = flightAlerts(f);
-                  return '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.45rem;">' +
-                    '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.74rem;color:var(--muted);">' +
-                      '<span>🎯 T-80h seats: <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
-                      '<span>✅ T-24h check-in: <strong>'+esc(al.t24Text)+'</strong></span>' +
+                  return '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.55rem;">' +
+                    '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.78rem;color:var(--muted);">' +
+                      '<span>🎯 Seat drop (80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
+                      '<span>✅ Check-in (24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
                     '</div>' +
-                    '<div style="display:flex;gap:0.4rem;flex-wrap:wrap;">' +
-                      '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">+ T-80h / T-24h Alerts (.ics)</button>' +
-                      '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Copy '+esc(f.pnr)+' & Open Qantas' : 'Open Qantas Manage')+'</button>' +
+                    '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
+                      '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Copy booking code ('+esc(f.pnr)+') & open Qantas' : 'Copy booking code & open Qantas')+'</button>' +
+                      '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">Add seat &amp; check-in reminders to Calendar</button>' +
                     '</div>' +
                   '</div>';
                 })() +
               '</div>';
             }).join("")) +
-          '</div>'
+          '</div>' +
+          renderFAQ()
         );
       }
 
@@ -1228,11 +1438,11 @@
         var expSum = state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);}, 0);
         return (
           '<div class="tile span-4"><span class="tile-kicker" id="m-swing-lbl">'+(state.pay.estimateTax?"EST. NET / SWING":"GROSS / SWING")+'</span><div class="stat-num" id="m-swing-val">'+fmtMoney(state.pay.estimateTax?pay.swingNet:pay.swingGross)+'</div><p class="sub-txt" id="m-daily-sub">'+fmtMoney(pay.daily)+' / day</p></div>' +
-          '<div class="tile span-4"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">'+fmtMoney(pay.yrGross)+'</div><p class="sub-txt" id="m-yr-super">+ '+fmtMoney(pay.yrSuper)+' super</p></div>' +
-          '<div class="tile span-4"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">'+fmtMoney(pay.yrNet)+'</div><p class="sub-txt">Incl. 2% Medicare</p></div>' +
+          '<div class="tile span-4"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">'+fmtMoney(pay.yrGross)+'</div><p class="sub-txt" id="m-yr-super">+ '+fmtMoney(pay.yrSuper)+' super'+(pay.phCount?' · incl. '+pay.phCount+' WA pub hol(s)':'')+'</p></div>' +
+          '<div class="tile span-4"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">'+fmtMoney(pay.yrNet)+'</div><p class="sub-txt" id="m-ph-sub">'+(pay.phCount ? ('Includes ~' + fmtMoney(pay.phBonusYr) + ' WA public holiday pay') : 'Incl. 2% Medicare')+'</p></div>' +
 
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Pay setup</h2><div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;"><button type="button" class="chip'+(state.pay.mode!=="flat"?" active":"")+'" data-pm="hourly">Hourly + OT</button><button type="button" class="chip'+(state.pay.mode==="flat"?" active":"")+'" data-pm="flat">Flat day</button><label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.35rem;align-items:center;"><input type="checkbox" id="p-tax"'+(state.pay.estimateTax?" checked":"")+'> Est. tax</label></div></div>' +
+            '<div class="tile-head"><h2>Pay setup</h2><div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;"><button type="button" class="chip'+(state.pay.mode!=="flat"?" active":"")+'" data-pm="hourly">Hourly + OT</button><button type="button" class="chip'+(state.pay.mode==="flat"?" active":"")+'" data-pm="flat">Flat day</button><label style="font-size:0.84rem;color:var(--muted);display:inline-flex;gap:0.35rem;align-items:center;"><input type="checkbox" id="p-tax"'+(state.pay.estimateTax?" checked":"")+'> Est. tax</label></div></div>' +
             '<div class="grid-3">' +
               (state.pay.mode==="flat"
                 ? '<div class="field"><label for="p-flat">Flat day rate ($)</label><input id="p-flat" type="number" min="0" value="'+esc(state.pay.flatDayRate)+'"></div>'
@@ -1240,6 +1450,7 @@
               '<div class="field"><label for="p-allow">Allowance ($/day)</label><input id="p-allow" type="number" min="0" value="'+esc(state.pay.dailyAllowance)+'"></div>' +
               '<div class="field"><label for="p-night">Night uplift ($/day)</label><input id="p-night" type="number" min="0" value="'+esc(state.pay.nightUplift)+'"></div>' +
               '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="'+esc(state.pay.superRate)+'"></div>' +
+              '<div class="field"><label for="p-phmult">Public holiday pay rate (x)</label><input id="p-phmult" type="number" min="1" max="4" step="0.5" value="'+esc(state.pay.pubHolMultiplier || 2.5)+'"></div>' +
             '</div>' +
           '</div>' +
 
@@ -1257,7 +1468,7 @@
               return '<div class="tile-head"><div><h2>EOFY Tax Vault ('+fmtMoney(expSum)+')</h2>' +
                 (dedSum > 0 ? '<span class="sub-txt" style="font-size:0.74rem;color:var(--green);">Est. tax back: ~'+fmtMoney(estBack)+'</span>' : '') +
                 '</div>' +
-                (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">ATO CSV</button>' : '') +
+                (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">Download tax summary</button>' : '') +
               '</div>';
             })() +
             '<form id="exp-form" style="display:grid;gap:0.45rem;">' +
@@ -1268,7 +1479,7 @@
                 '<button type="submit" class="btn btn-primary btn-sm">Add</button>' +
               '</div>' +
             '</form>' +
-            (state.expenses.length===0 ? '<p class="sub-txt">Log FIFO deductions (PPE, boots, union fees, parking) and export an ATO-ready CSV at tax time.</p>' : state.expenses.map(function(ex){
+            (state.expenses.length===0 ? '<p class="sub-txt">Log FIFO deductions (PPE, boots, union fees, parking) and download a tax-ready spreadsheet at tax time.</p>' : state.expenses.map(function(ex){
               return '<div class="row-item"><span><strong>'+esc(ex.title)+'</strong> <span class="sub-txt" style="font-size:0.74rem;">· '+esc(ex.category||"FIFO")+' · '+fmtDate(ex.date)+'</span></span><span style="display:flex;gap:0.45rem;align-items:center;">'+(ex.deductible!==false?'<span class="badge rr">Tax</span>':'')+'<strong>'+fmtMoney(ex.amount)+'</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="'+esc(ex.id)+'">×</button></span></div>';
             }).join("")) +
           '</div>'
@@ -1312,10 +1523,22 @@
             '</div>' +
           '</div>' +
           '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>Link another device</h2></div>' +
+            '<p class="sub-txt">Your roster, flights, camp room, pay, and checklist back up automatically. To open the same setup on another phone or iPad, copy your link code below and paste it on the new device.</p>' +
+            '<div class="row-item" style="flex-wrap:wrap;">' +
+              '<code style="font-size:0.95rem;color:var(--accent);font-weight:700;">' + esc(state.syncCode) + '</code>' +
+              '<button type="button" class="btn btn-primary btn-sm" id="copy-link-code">Copy link code</button>' +
+            '</div>' +
+            '<form id="link-device-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">' +
+              '<input id="link-code-in" type="text" placeholder="Paste code from your other device" style="flex:1;min-width:12rem;">' +
+              '<button type="submit" class="btn btn-secondary btn-sm">Link this device</button>' +
+            '</form>' +
+          '</div>' +
+          '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Backup &amp; start fresh</h2></div>' +
             '<div class="chips">' +
-              '<button type="button" class="btn btn-primary btn-sm" id="exp-json">Export JSON</button>' +
-              '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Import JSON<input id="imp-json" type="file" accept=".json,application/json" hidden></label>' +
+              '<button type="button" class="btn btn-primary btn-sm" id="exp-json">Save a backup</button>' +
+              '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Restore backup<input id="imp-json" type="file" accept=".json,application/json" hidden></label>' +
               '<button type="button" class="btn btn-danger btn-sm" id="wipe-all">Clear all data</button>' +
             '</div>' +
           '</div>'
@@ -1377,8 +1600,9 @@
         if (el("m-swing-val")) el("m-swing-val").textContent = fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross);
         if (el("m-daily-sub")) el("m-daily-sub").textContent = fmtMoney(pay.daily) + " / day";
         if (el("m-yr-gross")) el("m-yr-gross").textContent = fmtMoney(pay.yrGross);
-        if (el("m-yr-super")) el("m-yr-super").textContent = "+ " + fmtMoney(pay.yrSuper) + " super";
+        if (el("m-yr-super")) el("m-yr-super").textContent = "+ " + fmtMoney(pay.yrSuper) + " super" + (pay.phCount ? " · incl. " + pay.phCount + " WA pub hol(s)" : "");
         if (el("m-yr-net")) el("m-yr-net").textContent = fmtMoney(pay.yrNet);
+        if (el("m-ph-sub")) el("m-ph-sub").textContent = pay.phCount ? ("Includes ~" + fmtMoney(pay.phBonusYr) + " WA public holiday pay") : "Incl. 2% Medicare";
         var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
         if (el("m-sav-pct")) el("m-sav-pct").textContent = pct + "%";
         if (el("m-sav-val")) el("m-sav-val").innerHTML = fmtMoney(state.pay.amountSaved) + ' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ ' + fmtMoney(state.pay.savingsTarget) + '</span>';
@@ -1451,7 +1675,7 @@
           });
           lines.push("END:VCALENDAR");
           downloadFile(lines.join("\r\n"), "swingmate-roster.ics", "text/calendar;charset=utf-8");
-          toast("Calendar (.ics) downloaded"); return;
+          toast("Calendar file ready — open to add swings"); return;
         }
 
         var df = e.target.closest("[data-del-f]");
@@ -1469,21 +1693,21 @@
         var dc = e.target.closest("[data-del-ck]");
         if (dc) { state.checklist = state.checklist.filter(function(x){return x.id!==dc.getAttribute("data-del-ck");}); save(); render(); return; }
 
-        if (e.target.id === "exp-json") { downloadFile(JSON.stringify(state, null, 2), "swingmate-backup-" + todayISO() + ".json", "application/json"); toast("Backup downloaded"); return; }
+        if (e.target.id === "exp-json") { downloadFile(JSON.stringify(state, null, 2), "swingmate-backup-" + todayISO() + ".json", "application/json"); toast("Backup saved"); return; }
         var li = e.target.closest("[data-leave-idx]");
         if (li) { state.ui.leaveIdx = Number(li.getAttribute("data-leave-idx")); render(); return; }
 
         var sics = e.target.closest("[data-sniper-ics]");
         if (sics) {
           var fl = state.flights.find(function(x){return x.id===sics.getAttribute("data-sniper-ics");});
-          if (fl) { downloadFile(buildFlightSniperICS(fl), "seat-sniper-" + fl.number + ".ics", "text/calendar;charset=utf-8"); toast("T-80h & T-24h alerts downloaded"); }
+          if (fl) { downloadFile(buildFlightSniperICS(fl), "seat-sniper-" + fl.number + ".ics", "text/calendar;charset=utf-8"); toast("Seat & check-in reminders ready for Calendar"); }
           return;
         }
 
         var qgo = e.target.closest("[data-qantas-go]");
         if (qgo) {
           var fl2 = state.flights.find(function(x){return x.id===qgo.getAttribute("data-qantas-go");});
-          if (fl2 && fl2.pnr) copyText(fl2.pnr, "Copied PNR " + fl2.pnr + " — opening Qantas");
+          if (fl2 && fl2.pnr) copyText(fl2.pnr, "Copied booking code " + fl2.pnr + " — opening Qantas");
           window.open("https://www.qantas.com/au/en/manage-booking.html", "_blank", "noopener");
           return;
         }
@@ -1500,20 +1724,84 @@
           state.expenses.forEach(function(ex){
             rows.push([ex.date, '"' + String(ex.title).replace(/"/g,'""') + '"', '"' + String(ex.category||"Other") + '"', ex.amount, ex.deductible!==false?"Yes":"No"]);
           });
-          downloadFile(rows.map(function(r){return r.join(",");}).join("\r\n"), "swingmate-ato-deductions-" + todayISO() + ".csv", "text/csv;charset=utf-8");
-          toast("ATO CSV downloaded");
+          downloadFile(rows.map(function(r){return r.join(",");}).join("\r\n"), "swingmate-tax-deductions-" + todayISO() + ".csv", "text/csv;charset=utf-8");
+          toast("Tax summary downloaded");
           return;
         }
 
         if (e.target.id === "copy-fwd-addr") {
-          copyText(e.target.getAttribute("data-addr"), "Forwarding address copied");
+          copyText(e.target.getAttribute("data-addr"), "Flight email copied");
+          return;
+        }
+
+        if (e.target.id === "copy-link-code") {
+          copyText(state.syncCode, "Link code copied");
+          return;
+        }
+
+        if (e.target.id === "toggle-push-btn") {
+          var pbtn = e.target;
+          if (state.pushAlerts) {
+            pbtn.disabled = true;
+            fetch("./api/push/subscribe/" + encodeURIComponent(state.syncCode), { method: "DELETE" })
+              .catch(function () {})
+              .finally(function () {
+                state.pushAlerts = false;
+                save();
+                render();
+                toast("Lock-screen alerts turned off");
+              });
+            return;
+          }
+          var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+          var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+          if (isIOS && !isStandalone) {
+            toast("Add SwingMate to your iPhone Home Screen first, then tap this button");
+            return;
+          }
+          if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+            toast("Lock-screen alerts aren't supported on this browser");
+            return;
+          }
+          pbtn.disabled = true;
+          pbtn.textContent = "Turning on…";
+          Notification.requestPermission().then(function (perm) {
+            if (perm !== "granted") throw new Error("denied");
+            return fetch("./api/push/key").then(function (r) { return r.json(); });
+          }).then(function (kData) {
+            if (!kData || !kData.publicKey) throw new Error("nokey");
+            var pad = "=".repeat((4 - (kData.publicKey.length % 4)) % 4);
+            var b64 = (kData.publicKey + pad).replace(/-/g, "+").replace(/_/g, "/");
+            var raw = atob(b64);
+            var appKey = new Uint8Array(raw.length);
+            for (var i = 0; i < raw.length; i++) appKey[i] = raw.charCodeAt(i);
+            return navigator.serviceWorker.ready.then(function (reg) {
+              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+            });
+          }).then(function (sub) {
+            return fetch("./api/push/subscribe/" + encodeURIComponent(state.syncCode), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(sub)
+            });
+          }).then(function (r) {
+            if (!r.ok) throw new Error("savefail");
+            state.pushAlerts = true;
+            save();
+            render();
+            toast("Lock-screen alerts turned on");
+          }).catch(function (err) {
+            if (err && err.message === "denied") toast("Allow notifications in your phone Settings to turn this on");
+            else toast("Could not turn on alerts — try again in a moment");
+            if (pbtn) { pbtn.disabled = false; pbtn.textContent = "Turn on lock-screen alerts"; }
+          });
           return;
         }
 
         if (e.target.id === "sync-flights-btn") {
           var btn = e.target;
           btn.disabled = true;
-          btn.textContent = "Syncing…";
+          btn.textContent = "Checking…";
           fetch("./api/flights/" + encodeURIComponent(state.syncCode))
             .then(function (r) { if (!r.ok) throw new Error("not_ready"); return r.json(); })
             .then(function (data) {
@@ -1523,14 +1811,14 @@
                 var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
                 if (!dup) { state.flights.push(f); added++; }
               });
-              if (added > 0) { save(); render(); toast("Synced " + added + " new flight(s)"); }
+              if (added > 0) { save(); render(); toast("Added " + added + " new flight(s)"); }
               else toast("Up to date — no new emailed flights");
             })
             .catch(function () {
-              toast("Connect repo to Cloudflare Workers + KV to enable email sync");
+              toast("Could not check right now — try again with signal");
             })
             .finally(function () {
-              if (btn) { btn.disabled = false; btn.textContent = "Sync now"; }
+              if (btn) { btn.disabled = false; btn.textContent = "Check for new flights"; }
             });
           return;
         }
@@ -1557,6 +1845,7 @@
         else if (id==="p-allow") { state.pay.dailyAllowance=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-night") { state.pay.nightUplift=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-super") { state.pay.superRate=Number(v)||0; save(); updateMoneyDOM(); }
+        else if (id==="p-phmult") { state.pay.pubHolMultiplier=Number(v)||2.5; save(); updateMoneyDOM(); }
         else if (id==="p-saved") { state.pay.amountSaved=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-target") { state.pay.savingsTarget=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="s-site") { state.roster.siteName=v; save(); }
@@ -1575,8 +1864,8 @@
             var txt = String(r.result || "");
             if (fn.endsWith(".ics") || txt.indexOf("BEGIN:VCALENDAR") !== -1) {
               var fs = parseICSFlights(txt);
-              if (fs.length) { fs.forEach(function(x){ state.flights.push(x); }); save(); render(); toast("Imported " + fs.length + " flight(s) from .ics"); }
-              else toast("No flights found in .ics");
+              if (fs.length) { fs.forEach(function(x){ state.flights.push(x); }); save(); render(); toast("Added " + fs.length + " flight(s) from booking file"); }
+              else toast("No flights found in that file");
             } else {
               var p = parseFlight(txt);
               if (p) { state.flights.push(p); save(); render(); toast("Imported " + p.number); }
@@ -1587,7 +1876,7 @@
         }
         if (e.target.id === "imp-json" && e.target.files[0]) {
           var r2 = new FileReader();
-          r2.onload = function () { try { var d = JSON.parse(String(r2.result||"")); if (d && d.roster) { state = d; save(); render(); toast("Backup restored"); } } catch (_) { toast("Invalid JSON"); } };
+          r2.onload = function () { try { var d = JSON.parse(String(r2.result||"")); if (d && d.roster) { state = d; save(); render(); toast("Backup restored"); } } catch (_) { toast("That file isn't a valid SwingMate backup"); } };
           r2.readAsText(e.target.files[0]); e.target.value = "";
         }
       });
@@ -1641,6 +1930,28 @@
           save(); render(); toast("Expense added");
           return;
         }
+        if (e.target.id === "link-device-form") {
+          e.preventDefault();
+          var newCode = (document.getElementById("link-code-in").value || "").trim().toLowerCase();
+          if (!/^[a-z0-9-]{6,32}$/.test(newCode)) { toast("Enter a valid link code"); return; }
+          fetch("./api/state/" + encodeURIComponent(newCode))
+            .then(function (r) { return r.json(); })
+            .then(function (doc) {
+              if (doc && doc.state && doc.state.roster) {
+                state = Object.assign(freshState(), doc.state, { syncCode: newCode, updatedAt: doc.updatedAt || Date.now() });
+                save(true);
+                render();
+                toast("Device linked — your data is loaded");
+              } else {
+                state.syncCode = newCode;
+                save();
+                render();
+                toast("Link code updated");
+              }
+            })
+            .catch(function () { toast("Could not link right now — check your signal"); });
+          return;
+        }
         if (e.target.id === "ck-form") {
           e.preventDefault();
           var t2 = document.getElementById("ck-t").value.trim(), c2 = document.getElementById("ck-c").value;
@@ -1657,6 +1968,33 @@
       }
 
       render();
+
+      /* Silent background sync on startup */
+      if (navigator.onLine && state.syncCode) {
+        fetch("./api/state/" + encodeURIComponent(state.syncCode))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (doc) {
+            if (doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
+              state = Object.assign(freshState(), doc.state, { syncCode: state.syncCode, updatedAt: doc.updatedAt });
+              save(true);
+              render();
+            }
+          })
+          .catch(function () {});
+
+        fetch("./api/flights/" + encodeURIComponent(state.syncCode))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data || !Array.isArray(data.flights)) return;
+            var added = 0;
+            data.flights.forEach(function (f) {
+              var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
+              if (!dup) { state.flights.push(f); added++; }
+            });
+            if (added > 0) { save(); render(); }
+          })
+          .catch(function () {});
+      }
     })();
   </script>
 </body>
