@@ -432,7 +432,7 @@
     .cal-day.today { border-color: var(--text); }
     .cal-day.pubhol { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--amber-border); }
     .cal-day.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
-    .cal-dot { position: absolute; top: 0.32rem; right: 0.32rem; width: 0.38rem; height: 0.38rem; border-radius: 999px; background: var(--accent); }
+    .cal-flight { position: absolute; top: 0.22rem; right: 0.28rem; font-size: 0.62rem; font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -0.02em; }
     .cal-hol { position: absolute; bottom: 0.28rem; right: 0.3rem; font-size: 0.6rem; font-weight: 800; color: var(--accent); }
 
     /* FAQ Accordion (matching iphone-sharing.html) */
@@ -991,6 +991,7 @@
             pubHolMultiplier: 2.5,
             dailyAllowance: 0,
             nightUplift: 0,
+            nightUpliftMode: "flat",
             superRate: 12,
             estimateTax: true,
             savingsTarget: 0,
@@ -1222,25 +1223,55 @@
         return { count: count, list: list };
       }
 
+      function getRosterCycleStats() {
+        var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
+          ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
+          : null;
+        if (blocks && blocks.length >= 2) {
+          var dayDays = 0, nightDays = 0, offDays = 0;
+          blocks.forEach(function (b) {
+            var d = Math.max(0, Number(b.days) || 0);
+            if (b.type === "night") nightDays += d;
+            else if (b.type === "off") offDays += d;
+            else dayDays += d;
+          });
+          var onRaw = dayDays + nightDays;
+          var on = Math.max(1, onRaw);
+          var cyc = Math.max(1, onRaw + offDays);
+          return { isCustom: true, dayDays: dayDays, nightDays: nightDays, onRaw: onRaw, on: on, off: offDays, cyc: cyc };
+        }
+        var onSimple = Math.max(1, Number(state.roster.onDays) || 14);
+        var offSimple = Math.max(1, Number(state.roster.offDays) || 7);
+        return { isCustom: false, dayDays: onSimple, nightDays: onSimple, onRaw: onSimple, on: onSimple, off: offSimple, cyc: onSimple + offSimple };
+      }
+
       function calcPay() {
         var p = state.pay;
-        var on = Math.max(1, Number(state.roster.onDays) || 14);
-        var off = Math.max(1, Number(state.roster.offDays) || 7);
-        var cyc = on + off;
+        var cycStats = getRosterCycleStats();
+        var on = cycStats.on;
+        var cyc = cycStats.cyc;
         var base = p.mode === "salary"
-          ? ((Math.max(0, Number(p.annualSalary) || 0) / (365 / cyc)) / on)
+          ? (cycStats.onRaw > 0 ? ((Math.max(0, Number(p.annualSalary) || 0) / (365 / cyc)) / on) : 0)
           : p.mode === "flat"
           ? Math.max(0, Number(p.flatDayRate) || 0)
           : (Math.max(0, Number(p.regularHoursPerDay) || 0) * Math.max(0, Number(p.hourlyRate) || 0))
             + (Math.max(0, Number(p.overtimeHoursPerDay) || 0) * Math.max(0, Number(p.hourlyRate) || 0) * Math.max(1, Number(p.overtimeMultiplier) || 1.5));
-        var daily = base + Math.max(0, Number(p.dailyAllowance) || 0) + Math.max(0, Number(p.nightUplift) || 0);
-        var swingGross = daily * on;
+        var allow = Math.max(0, Number(p.dailyAllowance) || 0);
+        var nightMode = p.nightUpliftMode === "pct" ? "pct" : "flat";
+        var nightInput = Math.max(0, Number(p.nightUplift) || 0);
+        var nightPerNightDay = nightMode === "pct" ? (base * (nightInput / 100)) : nightInput;
+        var dayDaily = base + allow;
+        var nightDaily = dayDaily + nightPerNightDay;
+        var swingGross = cycStats.onRaw > 0
+          ? ((dayDaily * cycStats.onRaw) + (nightPerNightDay * cycStats.nightDays))
+          : 0;
+        var daily = cycStats.onRaw > 0 ? (swingGross / cycStats.onRaw) : 0;
         var swingsYr = 365 / cyc;
         var phInfo = countOnSiteHolidaysNextYear();
         var phMult = Math.max(1, Number(p.pubHolMultiplier) || 2.5);
         var phBonusYr = phInfo.count * base * (phMult - 1);
         var yrGross = (swingGross * swingsYr) + phBonusYr;
-        var yrSuper = (base * on * swingsYr) * (Math.max(0, Number(p.superRate) || 12) / 100);
+        var yrSuper = (base * cycStats.onRaw * swingsYr) * (Math.max(0, Number(p.superRate) || 12) / 100);
         var tax = 0;
         if (yrGross > 190000) tax = 51638 + (yrGross - 190000) * 0.45;
         else if (yrGross > 135000) tax = 31288 + (yrGross - 135000) * 0.37;
@@ -1248,7 +1279,14 @@
         else if (yrGross > 18200) tax = (yrGross - 18200) * 0.16;
         tax += yrGross * 0.02;
         var yrNet = Math.max(0, yrGross - tax);
-        return { daily: daily, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGross, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list };
+        return { daily: daily, dayDaily: dayDaily, nightDaily: nightDaily, nightPerNightDay: nightPerNightDay, dayDays: cycStats.dayDays, nightDays: cycStats.nightDays, isCustom: cycStats.isCustom, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGross, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list };
+      }
+
+      function formatDailySub(pay) {
+        if (pay.isCustom && pay.dayDays > 0 && pay.nightDays > 0 && pay.nightPerNightDay > 0) {
+          return fmtMoney(pay.daily) + " avg/day (" + fmtMoney(pay.dayDaily) + " D · " + fmtMoney(pay.nightDaily) + " N)";
+        }
+        return fmtMoney(pay.daily) + " / day";
       }
 
       /* Marginal tax rate helper for EOFY deduction estimate */
@@ -1260,11 +1298,19 @@
         return 0;
       }
 
+      function parseFlightDateTime(dateStr, timeStr, fallbackHour) {
+        var dt = parseISO(dateStr || todayISO());
+        var parts = String(timeStr || "").split(":");
+        var hh = parts.length >= 2 && parts[0] !== "" && !isNaN(Number(parts[0])) ? Number(parts[0]) : fallbackHour;
+        var mm = parts.length >= 2 && parts[1] !== "" && !isNaN(Number(parts[1])) ? Number(parts[1]) : 0;
+        if (hh < 0) return null;
+        dt.setHours(hh, mm, 0, 0);
+        return dt;
+      }
+
       /* Compute T-80h Seat Drop & T-24h Check-In timestamps */
       function flightAlerts(f) {
-        var dt = parseISO(f.departureDate);
-        var parts = (f.departureTime || "06:00").split(":");
-        dt.setHours(Number(parts[0]) || 6, Number(parts[1]) || 0, 0, 0);
+        var dt = parseFlightDateTime(f.departureDate, f.departureTime || "06:00", 6);
         var t80 = new Date(dt.getTime() - 80 * 3600000);
         var t24 = new Date(dt.getTime() - 24 * 3600000);
         var fmtDT = function (d) {
@@ -1277,6 +1323,48 @@
       function toICSDateTime(d) {
         return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "T" +
           String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0") + "00";
+      }
+
+      function cleanICSText(s) {
+        return String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/([,;\\])/g, "\\$1").trim();
+      }
+
+      function buildRosterICS() {
+        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//EN"];
+        upcomingSwings(9).forEach(function (sw, i) {
+          lines.push("BEGIN:VEVENT", "UID:s-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.start.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.end, 1).replace(/-/g, ""), "SUMMARY:On Site", "END:VEVENT");
+          lines.push("BEGIN:VEVENT", "UID:r-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.rrStart.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.rrEnd, 1).replace(/-/g, ""), "SUMMARY:R&R", "END:VEVENT");
+        });
+        (state.flights || []).forEach(function (f, i) {
+          if (!f || !f.departureDate) return;
+          var dep = parseFlightDateTime(f.departureDate, f.departureTime || "06:00", 6);
+          var arr = f.arrivalTime ? parseFlightDateTime(f.arrivalDate || f.departureDate, f.arrivalTime, -1) : null;
+          if (!arr) {
+            arr = new Date(dep.getTime() + 2 * 3600000);
+          } else if (arr.getTime() <= dep.getTime()) {
+            if (!f.arrivalDate) arr.setDate(arr.getDate() + 1);
+            if (arr.getTime() <= dep.getTime()) arr = new Date(dep.getTime() + 2 * 3600000);
+          }
+          var route = (f.origin || "") + "→" + (f.destination || "");
+          var summary = "✈ " + (f.number || "Flight") + (route !== "→" ? (" " + route) : "") + (f.seat ? (" · Seat " + f.seat) : "");
+          var desc = [
+            f.airline || "FIFO",
+            f.direction === "out" ? "Fly home" : "Fly in",
+            f.pnr ? ("Booking ref: " + f.pnr) : "",
+            f.seat ? ("Seat: " + f.seat) : ""
+          ].filter(Boolean).join(" · ");
+          lines.push(
+            "BEGIN:VEVENT",
+            "UID:flight-" + (f.id || i) + "@swingmate",
+            "DTSTART:" + toICSDateTime(dep),
+            "DTEND:" + toICSDateTime(arr),
+            "SUMMARY:" + cleanICSText(summary),
+            "DESCRIPTION:" + cleanICSText(desc),
+            "END:VEVENT"
+          );
+        });
+        lines.push("END:VCALENDAR");
+        return lines.join("\r\n");
       }
 
       function buildFlightSniperICS(f) {
@@ -1773,6 +1861,26 @@
         );
       }
 
+      function renderFlightCard(f, opts) {
+        var showRemove = !opts || opts.showRemove !== false;
+        var al = flightAlerts(f);
+        return '<div class="row-item" style="flex-direction:column;align-items:stretch;">' +
+          '<div class="tile-head"><div style="display:flex;align-items:center;gap:0.45rem;"><span class="badge '+(f.direction==="out"?"rr":"site")+'">'+(f.direction==="out"?"Fly home":"Fly in")+'</span><strong>'+esc(f.number)+'</strong><span class="sub-txt">'+esc(f.airline)+'</span></div>' + (showRemove ? '<button type="button" class="btn btn-danger btn-sm" data-del-f="'+esc(f.id)+'">Remove</button>' : '') + '</div>' +
+          '<div class="route"><div><div class="iata">'+esc(f.origin)+'</div><div class="sub-txt" style="font-size:0.74rem;">'+fmtDate(f.departureDate)+' · '+esc(f.departureTime)+'</div></div><div class="route-bar">✈</div><div style="text-align:right"><div class="iata">'+esc(f.destination)+'</div><div class="sub-txt" style="font-size:0.74rem;">Arr '+esc(f.arrivalTime)+'</div></div></div>' +
+          '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.55rem;">' +
+            '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.78rem;color:var(--muted);">' +
+              '<span>🎯 Seat drop (80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
+              '<span>✅ Check-in (24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
+            '</div>' +
+            '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Grab '+esc(seatPrefLabel())+' · Copy '+esc(f.pnr) : 'Grab '+esc(seatPrefLabel())+' in Qantas')+'</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-set-seat="'+esc(f.id)+'">'+(f.seat ? 'Seat '+esc(f.seat) : '+ Save seat #')+'</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">Add seat &amp; check-in reminders to Calendar</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
       function viewRoster() {
         var presets = [{l:"2/1",on:14,off:7},{l:"8/6",on:8,off:6},{l:"8/8",on:8,off:8},{l:"2/2",on:14,off:14},{l:"4/2",on:28,off:14},{l:"7/7",on:7,off:7}];
         var yr = state.ui.calYear, mo = state.ui.calMonth;
@@ -1780,7 +1888,12 @@
         var mName = first.toLocaleDateString("en-AU", { month: "long", year: "numeric" });
         var dow = (first.getDay() + 6) % 7;
         var dim = new Date(yr, mo + 1, 0).getDate();
-        var fMap = {}; state.flights.forEach(function(f){ fMap[f.departureDate] = f; });
+        var fMap = {};
+        (state.flights || []).forEach(function (f) {
+          if (!f || !f.departureDate) return;
+          if (!fMap[f.departureDate]) fMap[f.departureDate] = [];
+          fMap[f.departureDate].push(f);
+        });
         var cells = ["M","T","W","T","F","S","S"].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join("");
         for (var b=0; b<dow; b++) cells += '<div class="cal-day empty"></div>';
         var onSiteHols = [];
@@ -1790,11 +1903,23 @@
           var hol = getWAHoliday(iso);
           var onSiteHol = hol && inf.onSite;
           if (onSiteHol) onSiteHols.push({ day: d, name: hol });
+          var dayFlights = fMap[iso] || [];
+          var flightBadge = dayFlights.length
+            ? '<span class="cal-flight" aria-label="' + dayFlights.length + ' flight(s)">✈' + (dayFlights.length > 1 ? dayFlights.length : '') + '</span>'
+            : '';
           var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
-          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + (fMap[iso] ? '<span class="cal-dot"></span>' : '') + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
+          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay);
         var selHol = getWAHoliday(state.ui.selectedDay);
+        var selFlights = (fMap[state.ui.selectedDay] || []).slice().sort(function (a, b) {
+          return (a.departureTime || "").localeCompare(b.departureTime || "");
+        });
+        var cycStats = getRosterCycleStats();
+        var isCustomActive = cycStats.isCustom;
+        var selDayLabel = si.shiftType === "night"
+          ? ("Night Shift (N" + si.day + ")")
+          : (si.onSite ? ("On Site (Day " + si.day + ")") : ("R&amp;R (Day " + si.day + ")"));
 
         return (
           '<div class="tile span-12">' +
@@ -1802,7 +1927,7 @@
             '<div class="cal-grid">' + cells + '</div>' +
             (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
             '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
-              '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + (si.onSite ? "On Site (Day "+si.day+")" : "R&amp;R (Day "+si.day+")") + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
+              '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + selDayLabel + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
               '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
@@ -1810,10 +1935,16 @@
               '</div>' +
             '</div>' +
           '</div>' +
+          (selFlights.length ? (
+            '<div class="tile span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">FLIGHTS ON ' + esc(fmtDate(state.ui.selectedDay).toUpperCase()) + '</div><h2>' + (selFlights.length === 1 ? 'Flight details' : selFlights.length + ' flights on this day') + '</h2></div><span class="badge site">✈ ' + selFlights.length + '</span></div>' +
+              selFlights.map(function (f) { return renderFlightCard(f, { showRemove: false }); }).join("") +
+            '</div>'
+          ) : '') +
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Roster pattern</h2><span class="badge site">' + state.roster.onDays + ' on / ' + state.roster.offDays + ' off</span></div>' +
+            '<div class="tile-head"><h2>Roster pattern</h2><span class="badge site">' + (isCustomActive ? (esc(state.roster.label) + ' (' + cycStats.on + ' on / ' + cycStats.off + ' off)') : (state.roster.onDays + ' on / ' + state.roster.offDays + ' off')) + '</span></div>' +
             '<div class="chips">' + presets.map(function(p){
-              var act = Number(state.roster.onDays)===p.on && Number(state.roster.offDays)===p.off;
+              var act = !isCustomActive && Number(state.roster.onDays)===p.on && Number(state.roster.offDays)===p.off;
               return '<button type="button" class="chip'+(act?" active":"")+'" data-rp-on="'+p.on+'" data-rp-off="'+p.off+'" data-rp-l="'+p.l+'">'+p.l+'</button>';
             }).join("") + '</div>' +
             '<div class="grid-3">' +
@@ -1823,13 +1954,14 @@
             '</div>' +
             '<div style="padding-top:0.75rem;border-top:1px solid var(--border);display:grid;gap:0.65rem;">' +
               '<div class="tile-head"><span class="tile-kicker">CUSTOM MULTI-BLOCK PATTERN (E.G. DAYS + NIGHTS + R&amp;R)</span>' +
-                (Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2 ? '<button type="button" class="btn btn-danger btn-sm" id="clear-custom-blocks">Use simple roster</button>' : '') +
+                (isCustomActive ? '<button type="button" class="btn btn-danger btn-sm" id="clear-custom-blocks">Use simple roster</button>' : '') +
               '</div>' +
               '<div class="chips">' +
-                '<button type="button" class="chip" data-cb-preset="4D/4N/6">4D · 4N · 6 off</button>' +
-                '<button type="button" class="chip" data-cb-preset="7D/7N/7">7D · 7N · 7 off</button>' +
-                '<button type="button" class="chip" data-cb-preset="7D/7N/14">7D · 7N · 14 off</button>' +
-                '<button type="button" class="chip" data-cb-preset="2/1+2/2">2/1 then 2/2</button>' +
+                '<button type="button" class="chip' + (isCustomActive && state.roster.label === "4D/4N/6" ? " active" : "") + '" data-cb-preset="4D/4N/6">4D · 4N · 6 off</button>' +
+                '<button type="button" class="chip' + (isCustomActive && state.roster.label === "4D/4N/8" ? " active" : "") + '" data-cb-preset="4D/4N/8">4D · 4N · 8 off</button>' +
+                '<button type="button" class="chip' + (isCustomActive && state.roster.label === "7D/7N/7" ? " active" : "") + '" data-cb-preset="7D/7N/7">7D · 7N · 7 off</button>' +
+                '<button type="button" class="chip' + (isCustomActive && state.roster.label === "7D/7N/14" ? " active" : "") + '" data-cb-preset="7D/7N/14">7D · 7N · 14 off</button>' +
+                '<button type="button" class="chip' + (isCustomActive && state.roster.label === "2/1+2/2" ? " active" : "") + '" data-cb-preset="2/1+2/2">2/1 then 2/2</button>' +
               '</div>' +
               (Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length > 0 ? (
                 '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' +
@@ -1892,26 +2024,7 @@
             '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" id="open-flight-modal">Type manually</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload booking file<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
             (sorted.length === 0 ? (
               '<div class="empty-box"><span>No flights saved yet. Tap <strong>+ Add flight</strong> to paste a Qantas/Virgin email or enter manually.</span></div>'
-            ) : sorted.map(function(f){
-              return '<div class="row-item" style="flex-direction:column;align-items:stretch;">' +
-                '<div class="tile-head"><div style="display:flex;align-items:center;gap:0.45rem;"><span class="badge '+(f.direction==="out"?"rr":"site")+'">'+(f.direction==="out"?"Fly home":"Fly in")+'</span><strong>'+esc(f.number)+'</strong><span class="sub-txt">'+esc(f.airline)+'</span></div><button type="button" class="btn btn-danger btn-sm" data-del-f="'+esc(f.id)+'">Remove</button></div>' +
-                '<div class="route"><div><div class="iata">'+esc(f.origin)+'</div><div class="sub-txt" style="font-size:0.74rem;">'+fmtDate(f.departureDate)+' · '+esc(f.departureTime)+'</div></div><div class="route-bar">✈</div><div style="text-align:right"><div class="iata">'+esc(f.destination)+'</div><div class="sub-txt" style="font-size:0.74rem;">Arr '+esc(f.arrivalTime)+'</div></div></div>' +
-                (function () {
-                  var al = flightAlerts(f);
-                  return '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.55rem;">' +
-                    '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.78rem;color:var(--muted);">' +
-                      '<span>🎯 Seat drop (80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
-                      '<span>✅ Check-in (24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
-                    '</div>' +
-                    '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-                      '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Grab '+esc(seatPrefLabel())+' · Copy '+esc(f.pnr) : 'Grab '+esc(seatPrefLabel())+' in Qantas')+'</button>' +
-                      '<button type="button" class="btn btn-secondary btn-sm" data-set-seat="'+esc(f.id)+'">'+(f.seat ? 'Seat '+esc(f.seat) : '+ Save seat #')+'</button>' +
-                      '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">Add seat &amp; check-in reminders to Calendar</button>' +
-                    '</div>' +
-                  '</div>';
-                })() +
-              '</div>';
-            }).join("")) +
+            ) : sorted.map(function (f) { return renderFlightCard(f, { showRemove: true }); }).join("")) +
           '</div>' +
           (function () {
             var sp = state.seatPref || { position: "Window", zone: "Front" };
@@ -1967,7 +2080,7 @@
             '</div>' +
             (!state.pay.hidePay ? (
               '<div class="grid-3">' +
-                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + fmtMoney(pay.daily) + ' / day</span></div>' +
+                '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">' + fmtMoney(pay.yrNet) + '</div><span class="sub-txt">Incl. 2% Medicare</span></div>' +
               '</div>' +
@@ -1984,7 +2097,19 @@
                   ? '<div class="field"><label for="p-flat">Flat day rate ($)</label><input id="p-flat" type="number" min="0" value="' + esc(state.pay.flatDayRate) + '"></div>'
                   : '<div class="field"><label for="p-rate">Hourly rate ($)</label><input id="p-rate" type="number" min="0" step="0.5" value="' + esc(state.pay.hourlyRate) + '"></div><div class="field"><label for="p-reg">Regular hrs</label><input id="p-reg" type="number" min="0" max="24" step="0.5" value="' + esc(state.pay.regularHoursPerDay) + '"></div><div class="field"><label for="p-ot">OT hrs</label><input id="p-ot" type="number" min="0" max="24" step="0.5" value="' + esc(state.pay.overtimeHoursPerDay) + '"></div><div class="field"><label for="p-mult">OT mult</label><input id="p-mult" type="number" min="1" max="3" step="0.1" value="' + esc(state.pay.overtimeMultiplier) + '"></div>') +
                 '<div class="field"><label for="p-allow">Allowance ($/day)</label><input id="p-allow" type="number" min="0" value="' + esc(state.pay.dailyAllowance) + '"></div>' +
-                '<div class="field"><label for="p-night">Night uplift ($/day)</label><input id="p-night" type="number" min="0" value="' + esc(state.pay.nightUplift) + '"></div>' +
+                (function () {
+                  var nm = state.pay.nightUpliftMode === "pct" ? "pct" : "flat";
+                  return '<div class="field">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:0.3rem;">' +
+                      '<label for="p-night">Night uplift (' + (nm === "pct" ? "%" : "$/day") + ')</label>' +
+                      '<div style="display:inline-flex;gap:0.2rem;">' +
+                        '<button type="button" class="chip' + (nm === "flat" ? " active" : "") + '" data-night-mode="flat" style="min-height:1.4rem;padding:0.08rem 0.42rem;font-size:0.68rem;">$/day</button>' +
+                        '<button type="button" class="chip' + (nm === "pct" ? " active" : "") + '" data-night-mode="pct" style="min-height:1.4rem;padding:0.08rem 0.42rem;font-size:0.68rem;">%</button>' +
+                      '</div>' +
+                    '</div>' +
+                    '<input id="p-night" type="number" min="0" step="' + (nm === "pct" ? "0.5" : "1") + '" placeholder="' + (nm === "pct" ? "20" : "0") + '" value="' + esc(state.pay.nightUplift) + '">' +
+                  '</div>';
+                })() +
                 '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="' + esc(state.pay.superRate) + '"></div>' +
               '</div>'
             ) : '') +
@@ -2110,7 +2235,7 @@
         var pay = calcPay();
         var el = function (id) { return document.getElementById(id); };
         if (el("m-swing-val")) el("m-swing-val").textContent = fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross);
-        if (el("m-daily-sub")) el("m-daily-sub").textContent = fmtMoney(pay.daily) + " / day";
+        if (el("m-daily-sub")) el("m-daily-sub").textContent = formatDailySub(pay);
         if (el("m-yr-gross")) el("m-yr-gross").textContent = fmtMoney(pay.yrGross);
         if (el("m-yr-super")) el("m-yr-super").textContent = "+ " + fmtMoney(pay.yrSuper) + " super" + (pay.phCount ? " · incl. " + pay.phCount + " WA pub hol(s)" : "");
         if (el("m-yr-net")) el("m-yr-net").textContent = fmtMoney(pay.yrNet);
@@ -2171,6 +2296,7 @@
           var k = cbPr.getAttribute("data-cb-preset");
           var mapCB = {
             "4D/4N/6": [{type:"day",days:4},{type:"night",days:4},{type:"off",days:6}],
+            "4D/4N/8": [{type:"day",days:4},{type:"night",days:4},{type:"off",days:8}],
             "7D/7N/7": [{type:"day",days:7},{type:"night",days:7},{type:"off",days:7}],
             "7D/7N/14": [{type:"day",days:7},{type:"night",days:7},{type:"off",days:14}],
             "2/1+2/2": [{type:"day",days:14},{type:"off",days:7},{type:"day",days:14},{type:"off",days:14}]
@@ -2224,20 +2350,16 @@
         }
 
         if (e.target.id === "export-ics") {
-          var lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SwingMate//EN"];
-          upcomingSwings(9).forEach(function(sw,i){
-            lines.push("BEGIN:VEVENT","UID:s-"+i+"@swingmate","DTSTART;VALUE=DATE:"+sw.start.replace(/-/g,""),"DTEND;VALUE=DATE:"+addDays(sw.end,1).replace(/-/g,""),"SUMMARY:On Site","END:VEVENT");
-            lines.push("BEGIN:VEVENT","UID:r-"+i+"@swingmate","DTSTART;VALUE=DATE:"+sw.rrStart.replace(/-/g,""),"DTEND;VALUE=DATE:"+addDays(sw.rrEnd,1).replace(/-/g,""),"SUMMARY:R&R","END:VEVENT");
-          });
-          lines.push("END:VCALENDAR");
-          downloadFile(lines.join("\r\n"), "swingmate-roster.ics", "text/calendar;charset=utf-8");
-          toast("Calendar file ready — open to add swings"); return;
+          downloadFile(buildRosterICS(), "swingmate-roster.ics", "text/calendar;charset=utf-8");
+          toast("Calendar file ready — open to add swings & flights"); return;
         }
 
         var df = e.target.closest("[data-del-f]");
         if (df) { state.flights = state.flights.filter(function(x){return x.id!==df.getAttribute("data-del-f");}); save(); render(); toast("Flight removed"); return; }
 
         if (e.target.id === "toggle-hide-pay") { state.pay.hidePay = !state.pay.hidePay; save(); render(); toast(state.pay.hidePay ? "Pay estimator hidden" : "Pay estimator shown"); return; }
+        var nmBtn = e.target.closest("[data-night-mode]");
+        if (nmBtn) { state.pay.nightUpliftMode = nmBtn.getAttribute("data-night-mode") === "pct" ? "pct" : "flat"; save(); render(); return; }
         var pm = e.target.closest("[data-pm]");
         if (pm) { state.pay.mode = pm.getAttribute("data-pm"); save(); render(); return; }
 
