@@ -1601,6 +1601,11 @@
         return fmtMoney(pay.daily) + " / day";
       }
 
+      function formatNightLoadingHint(pay) {
+        if (!pay.nightDays) return "No night shifts per swing";
+        return pay.nightDays + "N +$" + pay.nightPerNightDay.toLocaleString("en-AU", { maximumFractionDigits: 2 }) + "/night";
+      }
+
       /* Marginal tax rate helper for EOFY deduction estimate */
       function marginalRate(yrGross) {
         if (yrGross > 190000) return 0.47;
@@ -1643,6 +1648,7 @@
 
       function buildRosterICS() {
         var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//EN"];
+        var stamp = "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
         var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
           ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
           : null;
@@ -1655,14 +1661,14 @@
               var len = Number(blk.days);
               var endExcl = addDays(cursor, len);
               var sum = blk.type === "off" ? "R&R" : blk.type === "night" ? "Night Shift" : "Day Shift";
-              lines.push("BEGIN:VEVENT", "UID:cb-" + c + "-" + bi + "@swingmate", "DTSTART;VALUE=DATE:" + cursor.replace(/-/g, ""), "DTEND;VALUE=DATE:" + endExcl.replace(/-/g, ""), "SUMMARY:" + sum, "END:VEVENT");
+              lines.push("BEGIN:VEVENT", stamp, "UID:cb-" + c + "-" + bi + "@swingmate", "DTSTART;VALUE=DATE:" + cursor.replace(/-/g, ""), "DTEND;VALUE=DATE:" + endExcl.replace(/-/g, ""), "SUMMARY:" + sum, "END:VEVENT");
               cursor = endExcl;
             });
           }
         } else {
           upcomingSwings(9).forEach(function (sw, i) {
-            lines.push("BEGIN:VEVENT", "UID:s-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.start.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.end, 1).replace(/-/g, ""), "SUMMARY:On Site", "END:VEVENT");
-            lines.push("BEGIN:VEVENT", "UID:r-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.rrStart.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.rrEnd, 1).replace(/-/g, ""), "SUMMARY:R&R", "END:VEVENT");
+            lines.push("BEGIN:VEVENT", stamp, "UID:s-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.start.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.end, 1).replace(/-/g, ""), "SUMMARY:On Site", "END:VEVENT");
+            lines.push("BEGIN:VEVENT", stamp, "UID:r-" + i + "@swingmate", "DTSTART;VALUE=DATE:" + sw.rrStart.replace(/-/g, ""), "DTEND;VALUE=DATE:" + addDays(sw.rrEnd, 1).replace(/-/g, ""), "SUMMARY:R&R", "END:VEVENT");
           });
         }
         (state.flights || []).forEach(function (f, i) {
@@ -1672,7 +1678,7 @@
           if (!arr) {
             arr = new Date(dep.getTime() + 2 * 3600000);
           } else if (arr.getTime() <= dep.getTime()) {
-            if (!f.arrivalDate) arr.setDate(arr.getDate() + 1);
+            if (arr < dep && (!f.arrivalDate || f.arrivalDate === f.departureDate)) arr.setDate(arr.getDate() + 1);
             if (arr.getTime() <= dep.getTime()) arr = new Date(dep.getTime() + 2 * 3600000);
           }
           var route = (f.origin || "") + "→" + (f.destination || "");
@@ -1685,6 +1691,7 @@
           ].filter(Boolean).join(" · ");
           lines.push(
             "BEGIN:VEVENT",
+            stamp,
             "UID:flight-" + (f.id || i) + "@swingmate",
             "DTSTART:" + toICSDateTime(dep),
             "DTEND:" + toICSDateTime(arr),
@@ -1694,7 +1701,7 @@
           );
         });
         lines.push("END:VCALENDAR");
-        return lines.join("\r\n");
+        return lines.join("\r\n") + "\r\n";
       }
 
       function buildFlightSniperICS(f) {
@@ -2297,8 +2304,8 @@
           '<div class="route"><div><div class="iata">'+esc(f.origin)+'</div><div class="sub-txt" style="font-size:0.74rem;">'+fmtDate(f.departureDate)+' · '+esc(f.departureTime)+'</div></div><div class="route-bar">✈</div><div style="text-align:right"><div class="iata">'+esc(f.destination)+'</div><div class="sub-txt" style="font-size:0.74rem;">Arr '+esc(f.arrivalTime)+'</div></div></div>' +
           '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.55rem;">' +
             '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.78rem;color:var(--muted);">' +
-              '<span>🎯 Seat drop (80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
-              '<span>✅ Check-in (24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
+              '<span>🎯 Seat drop (T-80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
+              '<span>✅ Check-in (T-24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
             '</div>' +
             '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
               '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Grab '+esc(seatPrefLabel())+' · Copy '+esc(f.pnr) : 'Grab '+esc(seatPrefLabel())+' in Qantas')+'</button>' +
@@ -2344,7 +2351,7 @@
         var si = dayInfo(state.ui.selectedDay);
         var selHol = getWAHoliday(state.ui.selectedDay);
         var selFlights = (fMap[state.ui.selectedDay] || []).slice().sort(function (a, b) {
-          return (a.departureTime || "").localeCompare(b.departureTime || "");
+          return parseFlightDateTime(a.departureDate, a.departureTime, 6) - parseFlightDateTime(b.departureDate, b.departureTime, 6);
         });
         var cycStats = getRosterCycleStats();
         var isCustomActive = cycStats.isCustom;
@@ -2370,6 +2377,12 @@
               '</div>' +
             '</div>' +
           '</div>' +
+          (selFlights.length ? (
+            '<div class="tile span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">FLIGHTS ON ' + esc(fmtDate(state.ui.selectedDay).toUpperCase()) + '</div><h2>' + (selFlights.length === 1 ? 'Flight details' : selFlights.length + ' flights on this day') + '</h2></div><span class="badge site">✈ ' + selFlights.length + '</span></div>' +
+              selFlights.map(function (f) { return renderFlightCard(f, { showRemove: false }); }).join("") +
+            '</div>'
+          ) : '') +
           (pr ? (
             '<div class="tile span-12">' +
               '<div class="tile-head"><div><div class="eyebrow">ROSTER OVERLAP · ' + esc((pr.name || 'PARTNER').toUpperCase()) + ' (' + esc(pr.label || (pr.onDays + '/' + pr.offDays)) + ')</div><h2>Shared R&amp;R days (★ on calendar)</h2></div><button type="button" class="btn btn-secondary btn-sm" id="open-overlap-modal-2">Edit</button></div>' +
@@ -2380,12 +2393,6 @@
                   }).join("") +
                 '</div>'
               ) : '<p class="sub-txt">No shared R&amp;R days in the next 90 days.</p>') +
-            '</div>'
-          ) : '') +
-          (selFlights.length ? (
-            '<div class="tile span-12">' +
-              '<div class="tile-head"><div><div class="eyebrow">FLIGHTS ON ' + esc(fmtDate(state.ui.selectedDay).toUpperCase()) + '</div><h2>' + (selFlights.length === 1 ? 'Flight details' : selFlights.length + ' flights on this day') + '</h2></div><span class="badge site">✈ ' + selFlights.length + '</span></div>' +
-              selFlights.map(function (f) { return renderFlightCard(f, { showRemove: false }); }).join("") +
             '</div>'
           ) : '') +
           '<div class="tile span-12">' +
@@ -2568,7 +2575,8 @@
                         '<button type="button" class="chip' + (nm === "pct" ? " active" : "") + '" data-night-mode="pct" style="min-height:1.4rem;padding:0.08rem 0.42rem;font-size:0.68rem;">%</button>' +
                       '</div>' +
                     '</div>' +
-                    '<input id="p-night" type="number" min="0" step="' + (nm === "pct" ? "0.5" : "1") + '" placeholder="' + (nm === "pct" ? "20" : "0") + '" value="' + esc(state.pay.nightUplift) + '">' +
+                    '<input id="p-night" type="number" min="0" step="' + (nm === "pct" ? "0.5" : "1") + '" placeholder="' + (nm === "pct" ? "e.g. 20" : "0") + '" value="' + esc(state.pay.nightUplift) + '"' + (pay.isCustom ? ' aria-describedby="m-night-hint"' : '') + '>' +
+                    (pay.isCustom ? '<span id="m-night-hint" class="sub-txt">' + formatNightLoadingHint(pay) + '</span>' : '') +
                   '</div>';
                 })() +
                 '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="' + esc(state.pay.superRate) + '"></div>' +
@@ -2697,6 +2705,7 @@
         var el = function (id) { return document.getElementById(id); };
         if (el("m-swing-val")) el("m-swing-val").textContent = fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross);
         if (el("m-daily-sub")) el("m-daily-sub").textContent = formatDailySub(pay);
+        if (el("m-night-hint")) el("m-night-hint").textContent = formatNightLoadingHint(pay);
         if (el("m-yr-gross")) el("m-yr-gross").textContent = fmtMoney(pay.yrGross);
         if (el("m-yr-super")) el("m-yr-super").textContent = "+ " + fmtMoney(pay.yrSuper) + " super" + (pay.phCount ? " · incl. " + pay.phCount + " WA pub hol(s)" : "");
         if (el("m-yr-net")) el("m-yr-net").textContent = fmtMoney(pay.yrNet);
