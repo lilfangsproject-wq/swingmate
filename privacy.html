@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy — SwingMate</title>
   <style>
-    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #000; color: #fafafa; }
-    main { max-width: 40rem; margin: 0 auto; padding: 2.5rem 1.25rem; line-height: 1.6; }
+    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0B0F19; color: #fafafa; }
+    main { max-width: 48rem; margin: 0 auto; padding: 2.5rem 1.5rem; line-height: 1.6; }
     h1 { font-size: 1.8rem; margin-bottom: 0.5rem; }
     h2 { font-size: 1.1rem; margin-top: 1.5rem; color: #34d399; }
     p, li { color: #a1a1aa; }
@@ -18,20 +18,67 @@
     <a href="/">← Back to SwingMate</a>
     <h1>SwingMate Privacy Policy</h1>
     <p>Effective date: December 2026</p>
-    <h2>1. What data SwingMate accesses</h2>
-    <p>SwingMate stores your roster, flights, camp details, pay settings, and checklist on your device and optionally syncs them privately under your anonymous device code. If you choose to connect Gmail or Outlook, SwingMate requests read-only email access solely to find and extract your airline and charter flight bookings (Qantas, Virgin Australia, Alliance, Network Aviation, CTM, FCM).</p>
-    <p>If you sign in for account sync, SwingMate uses your Google account identifier to store your roster, flights, camp details, pay settings and checklist across devices. Account sign-in does not request inbox access. If you choose a payslip, the file is processed on your device; only the rate you choose to save becomes part of your pay settings.</p>
-    <p>The home address you save for airport rides stays in this browser and isn’t included in account sync. When you open Uber from the ride panel, the link passes the trip addresses to Uber. Quote comparisons use the prices you enter and do not book a ride.</p>
-    <h2>2. How your data is used</h2>
+
+    <h2>1. Data stored on your device</h2>
+    <p>SwingMate keeps your roster, flights, camp details, pay settings, checklist and expenses in your browser (localStorage). Receipt photos are kept in your browser’s IndexedDB and are never uploaded or synced. The home address you save for airport rides stays on your device. Your seat-assist last name stays on your device.</p>
+    <p>SwingMate has no ads and no analytics, and it does not sell or share your data.</p>
+
+    <h2>2. Device code sync</h2>
+    <p>Each device gets a random link code (new codes are 128-bit random; older codes are shorter). Your roster, flights, camp details, pay settings and checklist are backed up to SwingMate’s servers (Cloudflare) under that code so you can open the same setup on another device. <strong>The code is your key:</strong> anyone who has it can read that backup and your live calendar link, so keep it private. The code doesn’t identify you.</p>
+
+    <h2>3. Optional Google account sync</h2>
+    <p>If you choose “Sign in with Google”, SwingMate requests the <code>openid</code> scope only (no email, no inbox). Your Google account ID is hashed and used to find your synced copy. The server stores that hash, a revision number, and your roster, flights, pay settings and checklist, and a session cookie (<code>__Host-swingmate-account</code>, 30 days) keeps you signed in. Receipt photos are not synced. Signing out removes the cookie from that device; it does not delete the cloud copy (see Deletion below).</p>
+
+    <h2>4. Gmail (optional, <code>gmail.readonly</code>)</h2>
+    <p>If you connect Gmail, SwingMate searches your mailbox for flight-related messages from the last 90 days (airline names such as Qantas, Virgin, Alliance, Network Aviation, CTM or FCM together with words like flight, booking, itinerary or confirmation) and reads up to 15 matching messages to extract flight details. Only the extracted flight fields (airline, flight number, origin, destination, dates and times, booking reference) are saved. Raw emails are not stored, not used for advertising or AI training, and not shared. SwingMate stores an encrypted (AES-256-GCM) refresh token so it can check again in the background; tapping Disconnect deletes it. You can also revoke access in your Google account.</p>
+
+    <h2>5. Outlook / Hotmail (optional, <code>Mail.Read</code>)</h2>
+    <p>If you connect Outlook, SwingMate runs a search limited to flight-confirmation messages (airline names such as Qantas, Virgin Australia, Alliance, Network Aviation, CTM, FCM, Rex, Jetstar, Airnorth, or the phrases itinerary, booking confirmation, e-ticket), looks at the 10 best matches from the last 90 days, and saves only the extracted flight fields. Raw emails are not stored. The refresh token is encrypted and deleted when you tap Disconnect.</p>
+
+    <h2>6. Forwarding emails to SwingMate</h2>
+    <p>If you forward a booking email to <code>&lt;your code&gt;@8368872.xyz</code>, SwingMate parses it for flight details only, saves the extracted flight fields against your link code, and discards the email.</p>
+
+    <h2>7. Flight screenshot reading</h2>
+    <p>If you upload a screenshot of a booking, the image is sent to SwingMate’s server and processed by Cloudflare Workers AI (a Meta Llama vision model running on Cloudflare) only to read the flight details. The image is not saved by SwingMate. SwingMate asks for your consent before the first upload, and nothing is sent if you decline.</p>
+
+    <h2>8. Weather</h2>
+    <p>To show site weather, your browser sends the site or airport place name to <a href="https://open-meteo.com" target="_blank" rel="noopener">open-meteo.com</a>. Open-Meteo can see your IP address. No account is used.</p>
+
+    <h2>9. Alerts (web push)</h2>
+    <p>If you turn on lock-screen alerts, your browser’s push subscription (an address and keys) is stored against your link code until you turn alerts off or delete your data. SwingMate uses your saved flights to send seat-check and check-in reminders.</p>
+
+    <h2>10. Fonts</h2>
+    <p>The Inter font is served from SwingMate itself (SIL Open Font License). No font requests go to Google.</p>
+
+    <h2>11. Uber / DiDi / airline links</h2>
+    <p>Links to Uber, DiDi, or airline websites open those sites directly. SwingMate does not embed trackers or collect data when these links are opened. Trip addresses passed to the link provider are determined by you.</p>
+
+    <h2>12. Payslips</h2>
+    <p>If you upload a payslip, the file is processed entirely on your device. Only the pay rate you choose to save becomes part of your pay settings. The original payslip file is not stored or transmitted.</p>
+
+    <h2>13. Cookies</h2>
+    <p>One session cookie (<code>__Host-swingmate-account</code>) is used for account sync. No analytics cookies are embedded.</p>
+
+    <h2>14. Retention and logs</h2>
     <ul>
-      <li>Email access is strictly limited to reading flight booking confirmations and adding those flights to your SwingMate schedule and seat-drop reminders.</li>
-      <li>SwingMate never sells, shares, or uses your email data for advertising or AI model training.</li>
-      <li>OAuth refresh tokens are stored encrypted (AES-256-GCM) and deleted immediately when you tap Disconnect in the app.</li>
+      <li>Device-code backup: 365 days after your last sync.</li>
+      <li>Flights imported by email or inbox sync: 180 days.</li>
+      <li>Push subscription and email connection tokens: up to 365 days, or until you disconnect or delete.</li>
+      <li>Google-account backup: until you delete it.</li>
+      <li>Rate limiting briefly uses your IP address (counters expire within hours). Cloudflare, our host, also keeps standard request logs.</li>
     </ul>
-    <h2>3. Deleting your data</h2>
-    <p>You can disconnect Gmail or Outlook in Flights, clear guest data in Settings, or sign out to remove the account copy from that device. Use the contact below to request deletion of the account data stored by SwingMate.</p>
-    <h2>4. Contact</h2>
+
+    <h2>15. Deletion</h2>
+    <ul>
+      <li>Settings → “Delete my account and data” permanently deletes your cloud backup, imported flights, Gmail/Outlook connections, alert subscription and Google-account sync data, then clears this device.</li>
+      <li>Settings → “Clear all data on this device” only resets this device (and signs you out).</li>
+      <li>You can also email <a href="mailto:alerts@8368872.xyz">alerts@8368872.xyz</a> with your link code to request deletion.</li>
+    </ul>
+
+    <h2>16. Contact</h2>
     <p>Questions or deletion requests: <a href="mailto:alerts@8368872.xyz">alerts@8368872.xyz</a></p>
+    <p>SwingMate is not affiliated with any airline. Airline names are used only to identify bookings.</p>
+    <p>Pay and tax figures are general information only, not tax or financial advice. They use 2026-27 resident rates and can differ from your payslip or tax return. Check with the ATO or a registered tax agent.</p>
   </main>
 </body>
 </html>
