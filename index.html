@@ -3762,7 +3762,7 @@
         var status = document.getElementById("payslip-status");
         status.textContent = "Reading your payslip… The first photo scan can take a moment.";
         try {
-          var reader = await import("./payslip.mjs?v=38");
+          var reader = await import("./payslip.mjs?v=39");
           var result = await reader.readPayslipDocument(file, function (progress) {
             status.textContent = "Reading your payslip… " + Math.round(progress * 100) + "%";
           });
@@ -4747,7 +4747,6 @@
         else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
         else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
         else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
-        return accountResult;
       })();
 
       render();
@@ -4851,6 +4850,7 @@
         else if (conn === "microsoft") setTimeout(function () { toast("Outlook connected — your flights will auto-import"); }, 300);
         else if (aErr === "not_configured") setTimeout(function () { toast("Email sign-in isn't switched on yet — try uploading a screenshot"); }, 300);
         else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
+        return accountResult;
       }
 
       var appWorkerRegistration = null;
@@ -4869,7 +4869,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=38", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=39", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
