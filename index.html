@@ -1021,7 +1021,7 @@
 
   <script src="./smoko-push.js?v=49"></script>
   <script src="./shift-tools.js?v=49"></script>
-  <script src="./today-tools.js?v=49"></script>
+  <script src="./today-tools.js?v=50"></script>
   <script src="./finance-scan.js?v=49"></script>
   <script src="./partner-sync.js?v=49"></script>
   <script src="./finances.js?v=49"></script>
@@ -3792,6 +3792,9 @@
           viewAccount() +
           '<div class="tile span-12"><div class="tile-head"><h2>Work setup</h2><button class="btn btn-secondary btn-sm" id="edit-shift-times" type="button">Change setup</button></div>' +
             '<p class="sub-txt">' + (isResidential() ? "Residential / local" : "FIFO") + '</p></div>' +
+          '<details class="tile span-12 roster-settings" id="customisation-settings"' + (document.getElementById("customisation-settings")?.open ? ' open' : '') + '>' +
+            '<summary>Customisations</summary><fieldset class="roster-settings-body"><legend>Show on Today</legend>' +
+            '<p class="sub-txt">Choose the sections you want on your front page.</p><div class="chips" id="today-choices"></div></fieldset></details>' +
           '<details class="tile span-12 roster-settings" id="appearance-settings"' + (document.getElementById("appearance-settings")?.open ? ' open' : '') + '>' +
             '<summary>Appearance · ' + esc((ALL_THEMES.find(function(x){return x.id===(state.theme||"oled");})||{n:"Stealth OLED"}).n) + '</summary><div class="roster-settings-body">' +
             renderThemeGrid("Device") +
@@ -3909,7 +3912,10 @@
           });
         }
         else if (state.tab === "R&R") root.innerHTML = viewRR();
-        else root.innerHTML = viewSettings();
+        else {
+          root.innerHTML = viewSettings();
+          SwingToday.settings(root.querySelector("#today-choices"), state, save);
+        }
         renderRecordedHours();
       }
 
@@ -5246,7 +5252,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=49", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=50", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});

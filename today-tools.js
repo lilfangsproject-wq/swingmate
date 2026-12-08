@@ -45,62 +45,48 @@
     return card;
   }
 
-  function mount(root, state, save, render) {
-    if (!root || state.tab !== "Today" || !root.querySelector(".today-countdown") ||
-        root.querySelector(".onb-wrap, #exit-partner-view, [data-today-layout]")) return;
+  function sectionLabels(mode) {
+    const labels = {summary: "Roster summary", next: mode === "fifo" ? "Next flight" : "Next shift",
+      place: "Worksite / town", shift: "Shift tools", facts: "Quick facts"};
+    if (mode === "fifo") Object.assign(labels, {tools: "More tools", leave: "Leave maximiser", faq: "Help & FAQs"});
+    return labels;
+  }
 
+  function settings(container, state, save) {
     const mode = state.roster.workMode === "residential" ? "residential" : "fifo";
-    const controls = element("details", "", "tile span-12");
-    controls.dataset.todayLayout = "";
-    controls.append(element("summary", "Show / hide Today sections"));
-    const choices = element("div", "", "chips");
-    controls.append(choices);
-    const place = placeCard(state, save, render);
-    const summary = root.querySelector(".today-countdown").closest(".tile");
-    const next = root.querySelector(".today-flight") ||
-      (mode === "residential" && summary.nextElementSibling?.matches(".tile.span-5") ? summary.nextElementSibling : null);
-    (next || summary).after(place);
-
-    // Match the host's existing cards without moving or cloning their live controls.
-    const container = selector => {
-      const match = root.querySelector(selector);
-      return match && match.closest("section, .tile");
-    };
-    const sections = [
-      ["summary", "Roster summary", summary],
-      ["next", mode === "fifo" ? "Next flight" : "Next shift", next],
-      ["place", "Worksite / town", place],
-      ["shift", "Shift tools", container('[data-today-section="shift-tools"], [data-shift-tools], #shift-tools, .shift-tools, #shift-tools-title')],
-      ["facts", "Quick facts", container(".today-facts-title")],
-      ["tools", "More tools", container("#qa-shortcut")],
-      ["leave", "Leave maximiser", container("[data-leave-idx]")],
-      ["faq", "Help & FAQs", container(".faq-list")]
-    ];
-    for (const [key, label, section] of sections) {
-      if (!section) continue;
+    for (const [key, label] of Object.entries(sectionLabels(mode))) {
       const choice = element("label", "", "btn btn-secondary btn-sm");
       const checkbox = element("input");
       checkbox.type = "checkbox";
       checkbox.checked = state.ui?.todaySections?.[mode]?.[key] !== false;
-      const initialDisplay = section.style.display;
-      function apply() {
-        section.hidden = !checkbox.checked;
-        section.style.display = checkbox.checked ? initialDisplay : "none";
-      }
-      apply();
-      checkbox.addEventListener("change", () => {
-        state.ui ??= {};
+      checkbox.onchange = () => {
         state.ui.todaySections ??= {};
         state.ui.todaySections[mode] ??= {};
         state.ui.todaySections[mode][key] = checkbox.checked;
-        apply();
         save(true);
-      });
+      };
       choice.append(checkbox, document.createTextNode(label));
-      choices.append(choice);
+      container.append(choice);
     }
-    root.prepend(controls);
   }
 
-  window.SwingToday = { mount };
+  function mount(root, state, save, render) {
+    const summary = root.querySelector(".today-countdown")?.closest(".tile");
+    if (!summary || root.querySelector("#today-worksite")) return;
+    const mode = state.roster.workMode === "residential" ? "residential" : "fifo";
+    const next = root.querySelector(".today-flight") || summary.nextElementSibling;
+    const place = placeCard(state, save, render);
+    (next || summary).after(place);
+    const card = selector => root.querySelector(selector)?.closest("section, .tile");
+    const sections = {summary, next, place, shift: card("[data-shift-tools]"), facts: card(".today-facts-title"),
+      tools: card("#qa-shortcut"), leave: card("[data-leave-idx]"), faq: card(".faq-list")};
+    for (const [key, section] of Object.entries(sections)) {
+      if (section && state.ui?.todaySections?.[mode]?.[key] === false) {
+        section.hidden = true;
+        section.style.display = "none";
+      }
+    }
+  }
+
+  window.SwingToday = { mount, settings };
 })();
