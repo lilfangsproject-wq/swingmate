@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SwingMate — FIFO Companion</title>
+  <title>SwingMate — Shift planner</title>
   <meta name="theme-color" id="meta-theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SwingMate">
-  <link rel="manifest" href="./manifest.json?v=7">
+  <link rel="manifest" href="./manifest.json?v=8">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=7">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -359,6 +359,9 @@
     .roster-settings { display: block; }
     .roster-settings summary { cursor: pointer; font-weight: 700; }
     .roster-settings-body { display: grid; gap: 0.85rem; margin-top: 1rem; }
+    .payslip-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .payslip-actions .btn { flex: 1 1 auto; }
+    #payslip-status:empty { display: none; }
 
     .big-num {
       font-size: clamp(2.4rem, 5.2vw, 3.2rem);
@@ -2872,7 +2875,7 @@
           '<h2 class="span-12 today-facts-title" id="today-facts-title">Quick facts</h2>' +
           '<div class="tile span-3">' +
             (state.pay.hidePay
-              ? ('<h3 class="tile-kicker">Tax receipts</h3><div class="stat-num">' + fmtMoney(state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);},0)) + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">View receipts</button>')
+              ? ('<h3 class="tile-kicker">Tax receipts</h3><div class="stat-num">' + fmtMoney(state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);},0)) + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money" data-focus="pay-expenses-title">View receipts</button>')
               : ('<h3 class="tile-kicker">Pay per swing</h3><div class="stat-num">' + (pay.swingGross > 0 ? fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) : "—") + '</div>' +
                 (pay.swingGross > 0 ? '<p class="sub-txt">' + (state.pay.estimateTax ? "Estimated take-home" : "Before tax") + '</p>' : '') +
                 '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "View pay" : "Set pay rate") + '</button>')) +
@@ -3207,8 +3210,8 @@
         var zoneOffset = Math.max(0, Number(state.pay.zoneOffset) || 0);
         var estBack = (dedSum * (pay.yrGross > 0 ? marginalRate(pay.yrGross) : 0.32)) + zoneOffset;
 
-        return (
-          '<details class="tile span-12 roster-settings"><summary>Pay check · compare a payslip</summary>' +
+        var payCheck =
+          '<details id="pay-check" class="tile span-12 roster-settings"><summary>Compare pay with your hours</summary>' +
             '<div class="roster-settings-body">' +
               '<p class="sub-txt">Record your payable hours after unpaid breaks. Enter the gross pay from the slip for the same dates. This is a base-pay check, before overtime, allowances, penalties and tax.</p>' +
               '<form id="hours-record-form" class="field"><div class="grid-2">' +
@@ -3224,10 +3227,11 @@
                 '<button class="btn btn-primary" type="submit">Compare gross pay</button>' +
                 '<p class="sub-txt" id="pay-check-result" role="status"></p></form>' +
               '<p class="sub-txt" id="hours-record-status" role="status"></p>' +
-            '</div></details>' +
-          '<div class="tile hero span-12">' +
+            '</div></details>';
+        var expenses =
+          '<details id="pay-expenses" class="tile span-12 roster-settings"><summary id="pay-expenses-title">Expenses &amp; tax · ' + fmtMoney(expSum) + '</summary><div class="roster-settings-body">' +
             '<div class="tile-head">' +
-              '<div><div class="eyebrow">TAX TIME</div><h2>EOFY Tax Vault (' + fmtMoney(expSum) + ')</h2>' +
+              '<div>' +
                 ((dedSum > 0 || zoneOffset > 0) ? '<span class="sub-txt" style="font-size:0.78rem;color:var(--green);">Est. tax back: ~' + fmtMoney(estBack) + (zoneOffset > 0 ? (' (incl. ' + fmtMoney(zoneOffset) + ' zone offset)') : '') + '</span>' : '') +
               '</div>' +
               (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">Export tax list</button>' : '') +
@@ -3255,21 +3259,28 @@
             (state.expenses.length === 0 ? '<p class="sub-txt">Tap a preset above or snap a receipt photo — everything stays ready for your accountant at tax time.</p>' : state.expenses.map(function (ex) {
               return '<div class="row-item"><span><strong>' + esc(ex.title) + '</strong> <span class="sub-txt" style="font-size:0.74rem;">· ' + esc(ex.category || "FIFO") + ' · ' + fmtDate(ex.date) + '</span></span><span style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">' + (ex.hasPhoto ? '<button type="button" class="badge site" data-view-receipt="' + esc(ex.id) + '" style="cursor:pointer;">📷</button>' : '') + (ex.deductible !== false ? '<span class="badge rr">Tax</span>' : '') + '<strong>' + fmtMoney(ex.amount) + '</strong><button type="button" class="btn btn-danger btn-sm" data-del-ex="' + esc(ex.id) + '">×</button></span></div>';
             }).join("")) +
-          '</div>' +
+          '</div></details>';
 
+        return (
           '<div class="tile span-12">' +
             '<div class="tile-head">' +
-              '<div><h2>Pay estimator</h2><p class="sub-txt" style="font-size:0.78rem;">' + (state.pay.hidePay ? 'Hidden — tap Show if you want pay estimates.' : 'Hourly, flat day rate, or annual salary.') + '</p></div>' +
+              '<h2>Pay estimate</h2>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="toggle-hide-pay">' + (state.pay.hidePay ? 'Show pay' : 'Hide pay') + '</button>' +
             '</div>' +
             (!state.pay.hidePay ? (
-              '<div class="row-item" style="flex-wrap:wrap;"><div><strong>Use a payslip</strong><p class="sub-txt">Check suggested figures from a text PDF or .txt file. The file stays on this device.</p></div>' +
-                '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Choose payslip<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain,.png,.jpg,.jpeg" hidden></label></div>' +
+              '<div><h2>Add a payslip</h2><p class="sub-txt">Use a clear photo or PDF. SwingMate reads it on this device and asks you to confirm the numbers.</p></div>' +
+              '<div class="payslip-actions">' +
+                '<button type="button" class="btn btn-primary" data-payslip-picker="pay-photo">Photo</button>' +
+                '<button type="button" class="btn btn-secondary" data-payslip-picker="pay-slip">PDF or text file</button>' +
+                '<input id="pay-photo" type="file" accept="image/*,.heic,.heif" hidden>' +
+                '<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain" hidden></div>' +
+              '<p class="sub-txt" id="payslip-status" role="status"></p>' +
               '<div class="grid-3">' +
                 '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">' + fmtMoney(pay.yrNet) + '</div><span class="sub-txt">Incl. 2% Medicare</span></div>' +
               '</div>' +
+              '<details id="manual-pay" class="roster-settings"><summary>Enter or edit pay manually</summary><div class="roster-settings-body">' +
               '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
                 '<button type="button" class="chip' + (state.pay.mode === "hourly" ? " active" : "") + '" data-pm="hourly">Hourly + OT</button>' +
                 '<button type="button" class="chip' + (state.pay.mode === "flat" ? " active" : "") + '" data-pm="flat">Flat day</button>' +
@@ -3298,10 +3309,10 @@
                   '</div>';
                 })() +
                 '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="' + esc(state.pay.superRate) + '"></div>' +
-              '</div>'
+              '</div></div></details>'
             ) : '') +
           '</div>' +
-
+          payCheck + expenses +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Savings goal</h2><span class="badge rr" id="m-sav-pct">' + pct + '%</span></div>' +
             '<div class="stat-num" id="m-sav-val">' + fmtMoney(state.pay.amountSaved) + ' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ ' + fmtMoney(state.pay.savingsTarget) + '</span></div>' +
@@ -3436,7 +3447,14 @@
         if (state.tab === "Today") root.innerHTML = viewToday();
         else if (state.tab === "Roster") root.innerHTML = viewRoster();
         else if (state.tab === "Flights") root.innerHTML = viewFlights();
-        else if (state.tab === "Money") root.innerHTML = viewMoney();
+        else if (state.tab === "Money") {
+          var openPaySections = Array.from(root.querySelectorAll("details[id][open]"), function (section) { return section.id; });
+          root.innerHTML = viewMoney();
+          openPaySections.forEach(function (id) {
+            var section = document.getElementById(id);
+            if (section) section.open = true;
+          });
+        }
         else if (state.tab === "R&R") root.innerHTML = viewRR();
         else root.innerHTML = viewSettings();
         renderRecordedHours();
@@ -3475,13 +3493,20 @@
         annualSalary: { label: "Annual salary ($)", mode: "salary" }
       };
 
+      var payslipReading = false;
       async function reviewPayslip(input, file) {
-        input.disabled = true;
-        toast("Reading payslip on this device…");
+        if (payslipReading) { input.value = ""; return; }
+        payslipReading = true;
+        var status = document.getElementById("payslip-status");
+        status.textContent = "Reading your payslip… The first photo scan can take a moment.";
         try {
           var reader = await import("./payslip.mjs");
-          var figures = await reader.readPayslip(file);
-          if (state.tab !== "Money") return;
+          var figures = await reader.readPayslip(file, function (progress) {
+            status.textContent = "Reading your payslip… " + Math.round(progress * 100) + "%";
+          });
+          status.textContent = "";
+          if (!input.isConnected || state.tab !== "Money" || modalRoot.classList.contains("open")) return;
+          var dollars = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
           var forms = Object.keys(PAYSLIP_RATES).filter(function (key) { return figures[key]; }).map(function (key) {
             return '<form class="field" data-payslip-rate="' + key + '">' +
               '<label for="slip-' + key + '">' + PAYSLIP_RATES[key].label + '</label>' +
@@ -3489,23 +3514,39 @@
               '<button type="submit" class="btn btn-primary btn-sm">Use ' + PAYSLIP_RATES[key].label.split(" ($)")[0].toLowerCase() + '</button></form>';
           }).join("");
           openModal(
-            '<div class="tile-head"><h2>Review payslip</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
-            (figures.gross ? '<p class="sub-txt">Gross pay on slip: ' + fmtMoney(figures.gross) + '</p>' : '') +
-            (figures.net ? '<p class="sub-txt">Take-home pay on slip: ' + fmtMoney(figures.net) + '</p>' : '') +
+            '<div class="tile-head"><h2 id="payslip-review-title" tabindex="-1">Review payslip</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+            (figures.gross ? '<p class="sub-txt">Gross pay on slip: ' + dollars.format(figures.gross) + '</p>' : '') +
+            (figures.net ? '<p class="sub-txt">Take-home pay on slip: ' + dollars.format(figures.net) + '</p>' : '') +
             (figures.gross ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + figures.gross + '">Use gross in Pay check</button>' : '') +
             (forms ? '<p class="sub-txt">Check the suggested rate against your payslip. Only the rate you choose is saved. Hours, allowances and overtime still use your current settings.</p>' + forms :
-              '<p class="sub-txt">No clear rate or annual salary was found. Enter your rate manually; a single pay total isn’t enough to estimate a swing.</p>')
+              '<p class="sub-txt">No clear pay rate was found. Try a straight, well-lit photo showing the rate line, or enter your rate manually.</p>' +
+              '<button type="button" class="btn btn-secondary" data-manual-pay>Enter rate manually</button>')
           );
+          document.getElementById("payslip-review-title").focus();
         } catch (error) {
-          if (state.tab === "Money") toast(error instanceof Error && /selectable text|Choose a/.test(error.message) ? error.message : "Couldn’t read this payslip. Try an unlocked text PDF or enter your rate.");
+          status.textContent = /^(Choose a|This photo format)/.test(error.message) ? error.message : !navigator.onLine ?
+            "Go online to load the scanner, or enter your rate manually." :
+            "Couldn’t read this payslip. Try a clearer photo, an unlocked PDF, or enter your rate manually.";
         } finally {
           input.value = "";
-          input.disabled = false;
+          payslipReading = false;
         }
       }
 
       /* Global Delegation */
       document.addEventListener("click", function (e) {
+        var picker = e.target.closest("[data-payslip-picker]");
+        if (picker) {
+          if (payslipReading) toast("Still reading your payslip");
+          else document.getElementById(picker.dataset.payslipPicker).click();
+          return;
+        }
+        if (e.target.closest("[data-manual-pay]")) {
+          closeModal();
+          var manual = document.getElementById("manual-pay");
+          if (manual) { manual.open = true; manual.querySelector("summary").focus(); }
+          return;
+        }
         if (e.target.closest("[data-close-modal]") || e.target === modalRoot) { closeModal(); return; }
 
         if (e.target.id === "setup-residential") { showWorkSetup("residential", true); return; }
@@ -3563,6 +3604,7 @@
           render();
           var field = tb.dataset.focus && document.getElementById(tb.dataset.focus);
           if (field) {
+            if (field.matches("summary")) field.parentElement.open = true;
             field.scrollIntoView({ block: "center" });
             field.focus({ preventScroll: true });
           } else {
@@ -4057,7 +4099,7 @@
           save(); render();
           return;
         }
-        if (e.target.id === "pay-slip" && e.target.files[0]) {
+        if ((e.target.id === "pay-slip" || e.target.id === "pay-photo") && e.target.files[0]) {
           reviewPayslip(e.target, e.target.files[0]);
           return;
         }

@@ -1,5 +1,5 @@
-const CACHE = "swingmate-v30";
-const ASSETS = ["./", "./index.html", "./manifest.json?v=7", "./icon-192.png?v=7", "./icon-512.png?v=7", "./apple-touch-icon.png?v=7", "./iphone-sharing.html", "./payslip.mjs"];
+const CACHE = "swingmate-v31";
+const ASSETS = ["./", "./index.html", "./manifest.json?v=8", "./icon-192.png?v=7", "./icon-512.png?v=7", "./apple-touch-icon.png?v=7", "./iphone-sharing.html", "./payslip.mjs"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
