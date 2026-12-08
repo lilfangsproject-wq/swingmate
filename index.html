@@ -361,6 +361,8 @@
     .roster-settings-body { display: grid; gap: 0.85rem; margin-top: 1rem; }
     .payslip-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .payslip-actions .btn { flex: 1 1 auto; }
+    .pay-hero { display: grid; gap: 0.4rem; }
+    .pay-breakdown-figures .row-item { display: grid; justify-content: stretch; gap: 0.2rem; }
     #payslip-status:empty, #pay-save-status:empty { display: none; }
 
     .big-num {
@@ -521,6 +523,8 @@
     .cal-day.pubhol { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--amber-border); }
     .cal-day.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
     .cal-flight { position: absolute; top: 0.22rem; right: 0.28rem; font-size: 0.62rem; font-weight: 800; color: var(--accent); line-height: 1; letter-spacing: -0.02em; }
+    .cal-day.has-flight { border-color: var(--accent); }
+    .calendar-booking { display: grid; text-align: left; gap: 0.2rem; min-height: 48px; }
     .cal-hol { position: absolute; bottom: 0.28rem; right: 0.3rem; font-size: 0.6rem; font-weight: 800; color: var(--accent); }
     .cal-match { position: absolute; bottom: 0.24rem; left: 0.3rem; font-size: 0.58rem; font-weight: 800; color: var(--green); line-height: 1; }
     .wx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
@@ -3113,7 +3117,9 @@
         var mName = first.toLocaleDateString("en-AU", { month: "long", year: "numeric" });
         var dow = (first.getDay() + 6) % 7;
         var dim = new Date(yr, mo + 1, 0).getDate();
+        var month = toISO(first).slice(0, 7);
         var fMap = {};
+        var monthBookings = [];
         (local ? [] : state.flights || []).forEach(function (f) {
           if (!f || !isCalendarDate(f.departureDate)) return;
           if (!fMap[f.departureDate]) fMap[f.departureDate] = [];
@@ -3122,7 +3128,11 @@
             if (!fMap[f.arrivalDate]) fMap[f.arrivalDate] = [];
             fMap[f.arrivalDate].push(f);
           }
+          var date = f.departureDate.startsWith(month) ? f.departureDate :
+            isCalendarDate(f.arrivalDate) && f.arrivalDate.startsWith(month) ? f.arrivalDate : "";
+          if (date) monthBookings.push({ flight: f, date: date });
         });
+        monthBookings.sort(function (a, b) { return a.date.localeCompare(b.date) || departureClock(a.flight).localeCompare(departureClock(b.flight)); });
         var pr = state.roster.partnerRoster;
         var cells = ["M","T","W","T","F","S","S"].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join("");
         for (var b=0; b<dow; b++) cells += '<div class="cal-day empty"></div>';
@@ -3140,7 +3150,7 @@
             : '';
           var bothOff = pr && !inf.onSite && !computeDayInfo(iso, pr).onSite;
           var matchBadge = bothOff ? '<span class="cal-match" title="Both on R&R">★</span>' : '';
-          var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
+          var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (dayFlights.length ? " has-flight" : "") + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
           cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (travelOnly ? "Travel" : inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + matchBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay, flightDates);
@@ -3182,8 +3192,21 @@
                 '<button type="button" class="btn btn-primary btn-sm" id="export-ics">' + (local ? "Export shifts (.ics)" : "Add swings to iPhone Calendar") + '</button>' +
               '</div></details>' +
           '</div>' +
+          (!local ? '<section class="tile span-12" aria-labelledby="calendar-flights-heading">' +
+            '<div class="tile-head"><h2 id="calendar-flights-heading">Booked flights · ' + esc(mName) + '</h2>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="sync-roster-flights">Check for new flights</button></div>' +
+            (monthBookings.length ? monthBookings.map(function (booking) {
+              var flight = booking.flight;
+              var departs = booking.date === flight.departureDate;
+              var time = departs ? departureClock(flight) : flight.arrivalTime;
+              return '<button type="button" class="row-item calendar-booking" data-booking-date="' + booking.date + '">' +
+                '<strong>' + esc(fmtDate(booking.date)) + ' · ' + esc(flight.origin) + ' → ' + esc(flight.destination) + '</strong>' +
+                '<span class="sub-txt">' + esc(flight.number) + (time ? ' · ' + (departs ? 'Departs ' : 'Arrives ') + esc(time) : ' · Time not set') + '</span></button>';
+            }).join("") :
+              '<p class="sub-txt">No booked flights on the calendar this month. <button class="btn btn-ghost" type="button" data-tab="Flights">Open Flights</button></p>') +
+            '</section>' : '') +
           (selFlights.length ? (
-            '<div class="tile span-12">' +
+            '<div class="tile span-12" id="roster-flight-details" tabindex="-1">' +
               '<div class="tile-head"><div><div class="eyebrow">FLIGHTS ON ' + esc(fmtDate(state.ui.selectedDay).toUpperCase()) + '</div><h2>' + (selFlights.length === 1 ? 'Flight details' : selFlights.length + ' flights on this day') + '</h2></div><span class="badge site">✈ ' + selFlights.length + '</span></div>' +
               selFlights.map(function (f) { return renderFlightCard(f, { showRemove: false }); }).join("") +
             '</div>'
@@ -3378,27 +3401,28 @@
           '</div></details>';
 
         return (
-          '<div class="tile span-12">' +
-            '<div class="tile-head">' +
-              '<h2>Expected pay</h2>' +
-              '<button type="button" class="btn btn-secondary btn-sm" id="toggle-hide-pay">' + (state.pay.hidePay ? 'Show pay' : 'Hide pay') + '</button>' +
-            '</div>' +
+          '<div class="tile hero span-12">' +
             (!state.pay.hidePay ? (
-              '<div><h2>Add a payslip</h2><p class="sub-txt">Use a clear photo or PDF. SwingMate reads it on this device and asks you to confirm the numbers.</p></div>' +
+              '<div class="pay-hero" id="pay-estimate-summary" role="group" aria-label="Expected pay summary" tabindex="-1">' +
+                '<h2>Expected pay</h2><span class="sub-txt" id="m-swing-lbl">' + (state.pay.estimateTax ? 'Estimated take-home per swing' : 'Before tax per swing') + '</span>' +
+                '<div class="big-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div>' +
+                '<p class="sub-txt" id="pay-save-status" role="status"></p>' +
+              '</div>' +
+              '<div><h2>Add a payslip</h2><p class="sub-txt">Read a photo or PDF on this device, then review your estimate.</p></div>' +
               '<div class="payslip-actions">' +
-                '<button type="button" class="btn btn-primary" data-payslip-picker="pay-photo">Photo</button>' +
+                '<button type="button" class="btn btn-primary" data-payslip-picker="pay-photo">Scan photo</button>' +
                 '<button type="button" class="btn btn-secondary" data-payslip-picker="pay-slip">PDF or text file</button>' +
                 '<input id="pay-photo" type="file" accept="image/*,.heic,.heif" hidden>' +
                 '<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain" hidden></div>' +
               '<p class="sub-txt" id="payslip-status" role="status"></p>' +
-              '<p class="sub-txt" style="font-size:0.75rem;color:var(--muted);">General information only, not tax or financial advice. Estimates use ' + TAX_YEAR_LABEL + ' resident rates and can differ from your payslip or tax return. Check with the ATO or a registered tax agent.</p>' +
-              '<p class="sub-txt" id="pay-save-status" role="status"></p>' +
-              '<div class="grid-3" id="pay-estimate-summary" role="group" aria-label="Expected pay summary" tabindex="-1">' +
-                '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
-                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
-                '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">' + fmtMoney(pay.yrNet) + '</div><span class="sub-txt">Incl. 2% Medicare</span></div>' +
-              '</div>' +
-              '<details id="manual-pay" class="roster-settings"><summary>Enter or edit pay manually</summary><div class="roster-settings-body">' +
+              '<details id="pay-breakdown" class="secondary-options"><summary>Pay breakdown</summary>' +
+                '<div class="grid-3 pay-breakdown-figures">' +
+                  '<div class="row-item"><span class="tile-kicker">Per work day before tax</span><span id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
+                  '<div class="row-item"><span class="tile-kicker">Yearly before tax</span><strong id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</strong><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
+                  '<div class="row-item"><span class="tile-kicker">Estimated yearly take-home</span><strong id="m-yr-net">' + fmtMoney(pay.yrNet) + '</strong></div>' +
+                '</div><p class="sub-txt">Estimates use ' + TAX_YEAR_LABEL + ' resident tax rates and include 2% Medicare. Your actual pay can differ.</p>' +
+              '</details>' +
+              '<details id="manual-pay" class="roster-settings"><summary>Edit pay settings</summary><div class="roster-settings-body">' +
               '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
                 '<button type="button" class="chip' + (state.pay.mode === "hourly" ? " active" : "") + '" data-pm="hourly">Hourly + OT</button>' +
                 '<button type="button" class="chip' + (state.pay.mode === "flat" ? " active" : "") + '" data-pm="flat">Flat day</button>' +
@@ -3427,16 +3451,17 @@
                   '</div>';
                 })() +
                 '<div class="field"><label for="p-super">Super (%)</label><input id="p-super" type="number" min="0" max="30" step="0.5" value="' + esc(state.pay.superRate) + '"></div>' +
-              '</div><button type="button" class="btn btn-primary" id="save-manual-pay">Save pay settings</button></div></details>'
-            ) : '') +
+              '</div><button type="button" class="btn btn-primary" id="save-manual-pay">Save pay settings</button>' +
+              '<button type="button" class="btn btn-ghost" id="toggle-hide-pay">Hide pay amounts</button></div></details>'
+            ) : '<h2>Expected pay</h2><p class="sub-txt">Pay amounts are hidden on this screen.</p><button type="button" class="btn btn-secondary" id="toggle-hide-pay">Show pay amounts</button>') +
           '</div>' +
           payCheck + expenses +
-          '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Savings goal</h2><span class="badge rr" id="m-sav-pct">' + pct + '%</span></div>' +
+          '<details class="tile span-12 roster-settings" id="pay-savings"><summary>Savings goal</summary><div class="roster-settings-body">' +
+            '<p class="sub-txt"><span class="badge rr" id="m-sav-pct">' + pct + '%</span> of your target</p>' +
             '<div class="stat-num" id="m-sav-val">' + fmtMoney(state.pay.amountSaved) + ' <span style="font-size:0.85rem;color:var(--muted);font-weight:500;">/ ' + fmtMoney(state.pay.savingsTarget) + '</span></div>' +
             '<div class="prog-bg"><div class="prog-fg" id="m-sav-bar" style="width:' + pct + '%"></div></div>' +
             '<div class="grid-2"><div class="field"><label for="p-saved">Saved ($)</label><input id="p-saved" type="number" min="0" value="' + esc(state.pay.amountSaved) + '"></div><div class="field"><label for="p-target">Target ($)</label><input id="p-target" type="number" min="0" value="' + esc(state.pay.savingsTarget) + '"></div></div>' +
-          '</div>'
+          '</div></details>'
         );
       }
 
@@ -3677,8 +3702,9 @@
         if (!status) return;
         status.textContent = saved ? "Pay settings saved on this device. Expected pay updated." :
           "Expected pay updated, but these settings couldn’t be saved on this device.";
-        document.getElementById("pay-estimate-summary")?.focus({ preventScroll: true });
-        status.scrollIntoView({ block: "start" });
+        var estimate = document.getElementById("pay-estimate-summary");
+        estimate?.focus({ preventScroll: true });
+        estimate?.scrollIntoView({ block: "center" });
       }
 
       function payslipRosterCounts(period) {
@@ -3762,7 +3788,7 @@
         var status = document.getElementById("payslip-status");
         status.textContent = "Reading your payslip… The first photo scan can take a moment.";
         try {
-          var reader = await import("./payslip.mjs?v=39");
+          var reader = await import("./payslip.mjs?v=40");
           var result = await reader.readPayslipDocument(file, function (progress) {
             status.textContent = "Reading your payslip… " + Math.round(progress * 100) + "%";
           });
@@ -3889,6 +3915,7 @@
           state.tab = tb.getAttribute("data-tab");
           save();
           render();
+          if (state.tab === "Roster" || state.tab === "Flights") refreshDeviceFlights();
           var field = tb.dataset.focus && document.getElementById(tb.dataset.focus);
           if (field) {
             if (field.matches("summary")) field.parentElement.open = true;
@@ -3982,8 +4009,13 @@
           return;
         }
 
-        var cd = e.target.closest("[data-day]");
-        if (cd) { state.ui.selectedDay = cd.getAttribute("data-day"); render(); return; }
+        var cd = e.target.closest("[data-day], [data-booking-date]");
+        if (cd) {
+          state.ui.selectedDay = cd.dataset.day || cd.dataset.bookingDate;
+          render();
+          if (cd.dataset.bookingDate) document.getElementById("roster-flight-details")?.focus();
+          return;
+        }
 
         if (e.target.id === "copy-swings") {
           var sws = upcomingSwings(3);
@@ -4314,24 +4346,15 @@
           return;
         }
 
-        if (e.target.id === "sync-flights-btn") {
+        if (e.target.id === "sync-flights-btn" || e.target.id === "sync-roster-flights") {
           var btn = e.target;
           btn.disabled = true;
           btn.textContent = "Checking…";
-          fetch("./api/flights/" + encodeURIComponent(state.syncCode))
-            .then(function (r) { if (!r.ok) throw new Error("not_ready"); return r.json(); })
-            .then(function (data) {
-              var incoming = Array.isArray(data.flights) ? data.flights : [];
-              var added = 0;
-              incoming.forEach(function (f) {
-                var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
-                if (!dup) { state.flights.push(f); added++; }
-              });
-              if (added > 0) { save(); render(); toast("Added " + added + " new flight(s)"); }
-              else toast("Up to date — no new emailed flights");
-            })
-            .catch(function () {
-              toast("Could not check right now — try again with signal");
+          refreshDeviceFlights(true)
+            .then(function (added) {
+              if (added == null) toast("Could not check right now — try again with signal");
+              else if (added > 0) toast("Added " + added + (added === 1 ? " flight to your roster" : " flights to your roster"));
+              else toast("No additional flights found");
             })
             .finally(function () {
               if (btn) { btn.disabled = false; btn.textContent = "Check for new flights"; }
@@ -4869,7 +4892,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=39", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=40", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
@@ -4922,26 +4945,34 @@
       }
 
       var lastFlightCheck = { code: "", time: 0 };
-      async function refreshDeviceFlights() {
+      var flightCheck = null;
+      function refreshDeviceFlights(force) {
         var code = state.syncCode;
         var profileId = accountProfile?.id;
-        if (!navigator.onLine || !code || (lastFlightCheck.code === code && Date.now() - lastFlightCheck.time < 300000)) return;
-        lastFlightCheck = { code: code, time: Date.now() };
-        try {
-          var response = await fetch("./api/flights/" + encodeURIComponent(code), { cache: "no-store" });
-          if (!response.ok) return;
-          var data = await response.json();
-          if (state.syncCode !== code || accountProfile?.id !== profileId || !Array.isArray(data.flights)) return;
-          var added = false;
-          data.flights.forEach(function (flight) {
-            if (!flight || state.flights.some(function (existing) {
-              return existing.number === flight.number && existing.departureDate === flight.departureDate && existing.origin === flight.origin;
-            })) return;
-            state.flights.push(flight);
-            added = true;
+        if (!navigator.onLine || !code) return Promise.resolve(null);
+        if (flightCheck?.code === code && flightCheck.profileId === profileId) return flightCheck.promise;
+        if (force !== true && lastFlightCheck.code === code && Date.now() - lastFlightCheck.time < 300000) return Promise.resolve(null);
+        var check = { code: code, profileId: profileId };
+        flightCheck = check;
+        check.promise = fetch("./api/flights/" + encodeURIComponent(code), { cache: "no-store" })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (state.syncCode !== code || accountProfile?.id !== profileId || !Array.isArray(data?.flights)) return null;
+            lastFlightCheck = { code: code, time: Date.now() };
+            var added = 0;
+            data.flights.forEach(function (flight) {
+              if (!flight || !isCalendarDate(flight.departureDate) || state.flights.some(function (existing) {
+                return existing.number === flight.number && existing.departureDate === flight.departureDate && existing.origin === flight.origin;
+              })) return;
+              state.flights.push(flight);
+              added++;
+            });
+            if (added) { save(); render(); tryOpenPendingGrab(); }
+            return added;
+          }).catch(function () { return null; }).finally(function () {
+            if (flightCheck === check) flightCheck = null;
           });
-          if (added) { save(); render(); tryOpenPendingGrab(); }
-        } catch (_) {}
+        return check.promise;
       }
 
       var appStarted = false;
