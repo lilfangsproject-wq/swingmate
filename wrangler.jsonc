@@ -31,9 +31,15 @@
     "binding": "AI"
   },
   "durable_objects": {
-    "bindings": [{ "name": "ACCOUNT_SYNC", "class_name": "AccountSync" }]
+    "bindings": [
+      { "name": "ACCOUNT_SYNC", "class_name": "AccountSync" },
+      { "name": "SMOKO_REMINDERS", "class_name": "SmokoReminder" }
+    ]
   },
-  "migrations": [{ "tag": "account-sync-v1", "new_sqlite_classes": ["AccountSync"] }],
+  "migrations": [
+    { "tag": "account-sync-v1", "new_sqlite_classes": ["AccountSync"] },
+    { "tag": "smoko-v1", "new_sqlite_classes": ["SmokoReminder"] }
+  ],
   "kv_namespaces": [
     {
       "binding": "SWINGMATE_KV",

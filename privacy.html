@@ -23,9 +23,12 @@
     <p>SwingMate keeps your roster, flights, camp details, pay settings, checklist and expenses in your browser (localStorage). Receipt photos are kept in your browser’s IndexedDB and are never uploaded or synced. The home address you save for airport rides stays on your device. Your seat-assist last name stays on your device.</p>
     <p>SwingMate has no ads and no analytics, and it does not sell or share your data.</p>
 
+    <p>Household figures and scheduled bills are optional, estimates you enter yourself. A financial screenshot is read on-device; only figures you choose to save are backed up, never the image. If you enter them, they are saved and backed up with your pay settings. SwingMate does not retrieve credit reports, connect to ClearScore, or make payments. Private cycle notes, if enabled with the partner’s agreement, are stored separately on this device and are not included in shared calendars or backups.</p>
+
     <h2>2. Device code sync</h2>
     <p>Each device gets a random link code (new codes are 128-bit random; older codes are shorter). Your roster, flights, camp details, pay settings and checklist are backed up to SwingMate’s servers (Cloudflare) under that code so you can open the same setup on another device. <strong>The code is your key:</strong> anyone who has it can read that backup and your live calendar link, so keep it private. The code doesn’t identify you.</p>
 
+    <p>If you share partner availability, the read-only link returns days off for the next year. It does not include your worksite, transport number, flights, pay, or private cycle notes. Stop sharing in Roster to revoke it.</p>
     <h2>3. Optional Google account sync</h2>
     <p>If you choose “Sign in with Google”, SwingMate requests the <code>openid</code> scope only (no email, no inbox). Your Google account ID is hashed and used to find your synced copy. The server stores that hash, a revision number, and your roster, flights, pay settings and checklist, and a session cookie (<code>__Host-swingmate-account</code>, 30 days) keeps you signed in. Receipt photos are not synced. Signing out removes the cookie from that device; it does not delete the cloud copy (see Deletion below).</p>
 
@@ -45,7 +48,7 @@
     <p>To show site weather, your browser sends the site or airport place name to <a href="https://open-meteo.com" target="_blank" rel="noopener">open-meteo.com</a>. Open-Meteo can see your IP address. No account is used.</p>
 
     <h2>9. Alerts (web push)</h2>
-    <p>If you turn on lock-screen alerts, your browser’s push subscription (an address and keys) is stored against your link code until you turn alerts off or delete your data. SwingMate uses your saved flights to send seat-check and check-in reminders.</p>
+    <p>If you turn on lock-screen alerts, your browser’s push subscription (an address and keys) is stored against your link code until you turn alerts off or delete your data. SwingMate uses your saved flights to send seat-check and check-in reminders. If you enable a smoko reminder, SwingMate stores the device subscription, shift date and scheduled break time for one notification. Setting another break replaces it. You can cancel it from Today.</p>
 
     <h2>10. Fonts</h2>
     <p>The Inter font is served from SwingMate itself (SIL Open Font License). No font requests go to Google.</p>
