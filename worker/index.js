@@ -726,20 +726,23 @@ export default {
           const prefTxt = [sp.zone && sp.zone !== "Any" ? sp.zone : "", sp.position && sp.position !== "Any" ? sp.position : ""].filter(Boolean).join(" ");
           const prefNote = prefTxt ? ` — grab ${prefTxt}` : "";
           const grabUrl = `/?tab=Flights&grab=${encodeURIComponent(f.id || "")}&num=${encodeURIComponent(f.number || "")}&date=${encodeURIComponent(f.departureDate || "")}`;
+          const isQantas = /qantas/i.test(f.airline || "") || /^QF\s*\d/i.test(f.number || "");
           const windows = [
-            {
-              kind: "t80",
-              target: depMs - 80 * 3600000,
-              title: `Qantas Seats Open — ${f.number}`,
-              body: `80-hour seat drop is open for ${f.number} (${f.origin} to ${f.destination})${prefNote}.${f.pnr ? " Code: " + f.pnr : ""}`
-            },
             {
               kind: "t24",
               target: depMs - 24 * 3600000,
-              title: `Check-In Open — ${f.number}`,
-              body: `24-hour check-in is open for ${f.number} (${f.origin} to ${f.destination})${prefNote}.${f.pnr ? " Code: " + f.pnr : ""}`
+              title: `Check online check-in — ${f.number}`,
+              body: `Check the airline’s check-in window for ${f.number} (${f.origin} to ${f.destination})${prefNote}.${f.pnr ? " Code: " + f.pnr : ""}`
             }
           ];
+          if (isQantas) {
+            windows.push({
+              kind: "t80",
+              target: depMs - 80 * 3600000,
+              title: `Check Qantas seats — ${f.number}`,
+              body: `Check Manage Booking for available seats on ${f.number} (${f.origin} to ${f.destination})${prefNote}.${f.pnr ? " Code: " + f.pnr : ""}`
+            });
+          }
 
           for (const w of windows) {
             if (now >= w.target - 5 * 60000 && now <= w.target + 20 * 60000) {

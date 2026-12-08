@@ -130,6 +130,15 @@
     }
     button:active { transform: scale(0.97); }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
 
     /* Shell */
     .shell {
@@ -139,6 +148,41 @@
       min-height: 100vh;
       margin: 0 auto;
     }
+
+    /* Sample swing */
+    .shell[hidden], .mob-nav[hidden], #sample-swing[hidden], #sample-setup[hidden] { display: none; }
+    .sample-actions, .sample-help { margin-top: 0.9rem; }
+    .sample-roster { display: block; margin-top: 0.9rem; }
+    .sample-roster summary { cursor: pointer; font-weight: 700; }
+    .sample-roster-body { display: grid; gap: 0.9rem; margin-top: 1rem; }
+    .sample-patterns { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; border: 0; padding: 0; }
+    .sample-patterns legend { padding: 0; margin-bottom: 0.45rem; }
+    .sample-patterns label { cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; }
+    .sample-patterns input { width: auto; accent-color: var(--accent); }
+    .sample-patterns label:has(input:checked) { border-color: var(--accent); }
+    .sample-dates {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+      gap: 0.4rem;
+      margin: 0.35rem 0 0;
+      padding: 0;
+    }
+    .sample-dates li {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 3.2rem;
+      padding: 0.35rem;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      background: var(--card-inner);
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .sample-dates li[aria-current="date"] { border-color: var(--accent); }
+    .sample-date-note { color: var(--accent); font-size: 0.68rem; }
 
     aside {
       position: sticky;
@@ -233,26 +277,6 @@
     h1 { margin: 0; font-size: clamp(1.5rem, 3.2vw, 1.95rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; }
     h2 { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -0.015em; }
 
-    .top-actions { display: flex; align-items: center; gap: 0.5rem; }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.42rem 0.78rem;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      box-shadow: var(--sheen), 0 2px 10px rgba(0, 0, 0, 0.14);
-      font-size: 0.76rem;
-      font-weight: 650;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    .dot { width: 0.45rem; height: 0.45rem; border-radius: 999px; background: var(--green); }
-    .dot.site { background: var(--accent); }
-
     /* Bento Box Pro v2 Grid */
     .bento {
       display: grid;
@@ -296,12 +320,41 @@
     }
 
     .tile-kicker {
+      margin: 0;
       font-size: 0.7rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--dim);
+      color: var(--muted);
     }
+
+    /* Today's roster and boarding pass */
+    .today-countdown {
+      font-size: clamp(1.9rem, 6vw, 2.8rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    .today-countdown strong { color: var(--accent); }
+    .today-date { margin: 0; color: var(--text); font-size: 0.95rem; }
+    .today-flight { gap: 0.7rem; }
+    .today-flight-route {
+      margin: 0;
+      font-size: clamp(1.2rem, 5vw, 1.55rem);
+      line-height: 1.2;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      overflow-wrap: anywhere;
+    }
+    .today-flight-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.8rem;
+      padding-top: 0.65rem;
+      border-top: 1px dashed var(--border);
+    }
+    .today-facts-title { margin: 0.4rem 0 0; font-size: 1.15rem; }
 
     .big-num {
       font-size: clamp(2.4rem, 5.2vw, 3.2rem);
@@ -356,6 +409,18 @@
     .btn-ghost { color: var(--accent); min-height: 48px; padding: 0.45rem 0.75rem; border-radius: 0.65rem; font-size: 0.84rem; font-weight: 650; }
     .btn-danger { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red); }
     .btn-sm { min-height: 48px; padding: 0.55rem 0.9rem; font-size: 0.84rem; border-radius: 0.75rem; }
+
+    /* Seat picker */
+    .seat-picker { display: grid; gap: 0.7rem; margin-top: 0.7rem; }
+    .seat-picker-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+    .seat-picker-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
+    .seat-picker-side .btn { padding: 0.25rem; min-width: 44px; }
+    .seat-picker-side .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-strong); color: var(--accent-text); }
+    .seat-picker-side .btn:disabled { opacity: 0.55; cursor: default; }
+    .seat-picker .seat-picker-result { color: var(--text); font-weight: 700; }
+    @media (max-width: 380px) {
+      .seat-picker-sides { grid-template-columns: 1fr; }
+    }
 
     /* Chips & Forms */
     .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
@@ -515,12 +580,15 @@
       padding: 1rem;
       z-index: 200;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.18s ease;
+      transition: opacity 0.18s ease, visibility 0s linear 0.18s;
     }
     .sheet-backdrop.open {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
+      transition-delay: 0s;
     }
     .sheet {
       width: 100%;
@@ -596,10 +664,12 @@
         align-items: center;
         gap: 0.18rem;
         padding: 0.38rem 0.15rem;
+        min-width: 0;
+        min-height: 48px;
         border-radius: 0.75rem;
-        font-size: 0.64rem;
+        font-size: 0.7rem;
         font-weight: 650;
-        color: var(--dim);
+        color: var(--muted);
       }
       .m-btn.active { color: var(--accent); background: var(--card-inner); }
     }
@@ -818,7 +888,7 @@
   </style>
 </head>
 <body>
-  <div class="shell">
+  <div class="shell" id="app-shell">
     <aside>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
@@ -826,7 +896,7 @@
         </div>
         <div>
           <div class="brand-name">SwingMate</div>
-          <div class="brand-tag">BENTO PRO V2</div>
+          <div class="brand-tag">FIFO COMPANION</div>
         </div>
       </div>
       <nav class="side-nav" id="side-nav" aria-label="Main navigation"></nav>
@@ -839,12 +909,8 @@
     <main>
       <header class="topbar">
         <div>
-          <div class="eyebrow" id="p-eyebrow">SWING OVERVIEW</div>
-          <h1 id="p-title">Today</h1>
-        </div>
-        <div class="top-actions">
-          <button type="button" class="pill" id="cycle-theme-btn" title="Switch theme">🎨 Theme ▾</button>
-          <span class="pill" id="status-pill"><span class="dot" id="status-dot"></span><span id="status-txt">Ready</span></span>
+          <div class="eyebrow" id="p-eyebrow">SWINGMATE</div>
+          <h1 id="p-title" tabindex="-1">Today</h1>
         </div>
       </header>
 
@@ -854,8 +920,42 @@
 
   <nav class="mob-nav" id="mob-nav" aria-label="Mobile navigation"></nav>
 
+  <main id="sample-swing" hidden>
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">SwingMate · sample only</div>
+        <h1 id="sample-title" tabindex="-1">Your sample swing</h1>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="#">Exit sample</a>
+    </header>
+    <div id="sample-overview" class="bento"></div>
+    <details class="tile sample-roster">
+      <summary>Compare sample rosters</summary>
+      <div class="sample-roster-body">
+        <fieldset class="sample-patterns">
+          <legend class="sub-txt">Change the swing pattern to see how it affects your dates and pay.</legend>
+          <label class="btn btn-secondary btn-sm"><input type="radio" name="sample-pattern" value="8/6" checked> 8/6 roster</label>
+          <label class="btn btn-secondary btn-sm"><input type="radio" name="sample-pattern" value="2/1"> 2/1 roster</label>
+        </fieldset>
+        <p class="sub-txt" id="sample-roster-summary" role="status"></p>
+        <div>
+          <h2 id="sample-work-label">On site</h2>
+          <ol class="sample-dates" id="sample-work-dates" role="list" aria-labelledby="sample-work-label"></ol>
+        </div>
+        <div>
+          <h2 id="sample-home-label">Home on R&amp;R</h2>
+          <ol class="sample-dates" id="sample-home-dates" role="list" aria-labelledby="sample-home-label"></ol>
+        </div>
+      </div>
+    </details>
+    <div class="sample-actions">
+      <button class="btn btn-primary" type="button" id="sample-setup" hidden>Set up my roster →</button>
+    </div>
+    <div class="bento sample-help" id="sample-help"></div>
+  </main>
+
   <!-- Reusable Bottom Sheet / Modal -->
-  <div id="modal-root" class="sheet-backdrop" role="dialog" aria-modal="true">
+  <div id="modal-root" class="sheet-backdrop" role="dialog" aria-modal="true" inert>
     <div class="sheet" id="modal-body"></div>
   </div>
 
@@ -884,7 +984,8 @@
         if (al.indexOf("virgin") !== -1 || num.indexOf("VA") === 0) return { label: "Virgin", url: "https://www.virginaustralia.com/au/en/manage-booking/" };
         if (al.indexOf("jetstar") !== -1 || num.indexOf("JQ") === 0) return { label: "Jetstar", url: "https://www.jetstar.com/au/en/manage-booking" };
         if (al.indexOf("rex") !== -1 || num.indexOf("ZL") === 0) return { label: "Rex", url: "https://www.rex.com.au/ManageBooking/" };
-        return { label: "Qantas", url: "https://www.qantas.com/au/en/manage-booking.html" };
+        if (al.indexOf("qantas") !== -1 || /^QF\s*\d/.test(num)) return { label: "Qantas", url: "https://www.qantas.com/en-au/manage-booking" };
+        return null;
       }
       function buildGrabQuery(f) {
         if (!f) return "?tab=Flights";
@@ -906,10 +1007,100 @@
       }
       function fmtMoney(n) { return "$" + (Number(n) || 0).toLocaleString("en-AU", { maximumFractionDigits: 0 }); }
       function esc(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+      function seatPreference() {
+        return state.seatPref || { position: "Window", zone: "Front" };
+      }
       function seatPrefLabel() {
-        var sp = state.seatPref || { position: "Window", zone: "Front" };
+        var sp = seatPreference();
         if (sp.position === "Any" && sp.zone === "Any") return "best seat";
         return [sp.zone !== "Any" ? sp.zone : "", sp.position !== "Any" ? sp.position : ""].filter(Boolean).join(" ");
+      }
+
+      function seatTokens(text) {
+        return text.trim().toUpperCase().split(/[\s,;]+/).filter(Boolean);
+      }
+
+      function suggestSeat(seats, exitRows, preference) {
+        if (!seats.every(function (seat) { return /^[1-9]\d{0,2}[A-F]$/.test(seat); })) {
+          return "Enter available seat numbers from the A–F map, for example 12A, 14C, 17F.";
+        }
+
+        if (preference.zone === "Exit Row") {
+          if (!exitRows.length || !exitRows.every(function (row) { return /^[1-9]\d{0,2}$/.test(row); })) {
+            return "Enter the exit row numbers marked on the airline's seat map.";
+          }
+        }
+
+        var letters = { Window: "AF", Aisle: "CD", Any: "ABCDEF" }[preference.position] || "";
+        var matches = seats.filter(function (seat) {
+          return letters.includes(seat.slice(-1)) && (preference.zone !== "Exit Row" || exitRows.includes(seat.slice(0, -1)));
+        });
+        if (!matches.length) return "No available seats match your preference. Check the airline's other options.";
+
+        matches.sort(function (a, b) {
+          var order = parseInt(a, 10) - parseInt(b, 10);
+          return (preference.zone === "Back" ? -order : order) || a.localeCompare(b);
+        });
+        return "Suggested seat: " + matches[0] + ". Recheck that it’s free in the airline’s seat map before confirming.";
+      }
+
+      function seatPickerMarkup(preference) {
+        var sides = ["ABC", "DEF"].map(function (letters) {
+          return '<div class="seat-picker-side" role="group" aria-label="Seats ' + letters.split("").join(", ") + '">' +
+            letters.split("").map(function (letter) {
+              return '<button class="btn btn-secondary" type="button" data-seat-letter="' + letter + '" aria-pressed="false" disabled>' + letter + '</button>';
+            }).join("") +
+          '</div>';
+        }).join("");
+
+        return '<details class="faq-item"><summary><span>Pick a free seat</span></summary>' +
+          '<div class="seat-picker" id="sd-picker">' +
+            '<p class="sub-txt" id="sd-map-help">Use the airline’s ABC | DEF seat map. Enter a row, then tap each seat the airline shows as free and available. Repeat for other rows.</p>' +
+            '<div class="field"><label for="sd-row">Row number</label><input id="sd-row" inputmode="numeric" type="text" maxlength="3" placeholder="12" aria-describedby="sd-map-help"></div>' +
+            '<div class="seat-picker-sides">' + sides + '</div>' +
+            '<div class="field"><label for="sd-available">Free seats added (or paste seat numbers)</label><textarea id="sd-available" maxlength="2000" placeholder="12A, 14C, 17F"></textarea></div>' +
+            (preference.zone === "Exit Row" ? '<div class="field"><label for="sd-exit">Exit row numbers marked on the map</label><input id="sd-exit" type="text" maxlength="80" placeholder="12, 13"></div>' : '') +
+            '<p class="sub-txt seat-picker-result" id="sd-suggest-result" role="status"></p>' +
+          '</div>' +
+        '</details>';
+      }
+
+      function bindSeatPicker(preference) {
+        var picker = document.getElementById("sd-picker");
+        var row = document.getElementById("sd-row");
+        var available = document.getElementById("sd-available");
+        var exit = document.getElementById("sd-exit");
+        var result = document.getElementById("sd-suggest-result");
+        var buttons = picker.querySelectorAll("[data-seat-letter]");
+
+        function refresh() {
+          var seats = seatTokens(available.value);
+          var activeRow = row.value.trim();
+          var validRow = /^[1-9]\d{0,2}$/.test(activeRow);
+          buttons.forEach(function (button) {
+            var seat = activeRow + button.dataset.seatLetter;
+            button.disabled = !validRow;
+            button.setAttribute("aria-pressed", validRow && seats.includes(seat));
+            button.setAttribute("aria-label", validRow ? "Seat " + seat : "Seat " + button.dataset.seatLetter);
+          });
+          var message = seats.length ? suggestSeat(seats, exit ? seatTokens(exit.value) : [], preference) : "Add free seats to see your best match.";
+          if (result.textContent !== message) result.textContent = message;
+        }
+
+        picker.addEventListener("input", refresh);
+        picker.addEventListener("click", function (event) {
+          var button = event.target.closest("[data-seat-letter]");
+          if (!button || button.disabled) return;
+          var seat = row.value.trim() + button.dataset.seatLetter;
+          var seats = new Set(seatTokens(available.value));
+          if (seats.has(seat)) seats.delete(seat);
+          else seats.add(seat);
+          var text = Array.from(seats).join(", ");
+          if (text.length > available.maxLength) return;
+          available.value = text;
+          refresh();
+        });
+        refresh();
       }
 
       function showSeatModal(flightId) {
@@ -929,39 +1120,41 @@
         if (!f) return;
         var al = flightAlerts(f);
         var mb = manageBookingUrl(f);
-        var isOpen = Date.now() >= al.t80.getTime();
         var surname = getLocalSurname();
+        var preference = seatPreference();
         openModal(
           '<div class="tile-head">' +
-            '<div><div class="eyebrow">1-TAP SEAT DROP · ' + esc(seatPrefLabel().toUpperCase()) + '</div><h2>' + esc(f.number) + ' · ' + esc(f.origin) + ' → ' + esc(f.destination) + '</h2></div>' +
+            '<div><div class="eyebrow">SEAT ASSIST · ' + esc(seatPrefLabel().toUpperCase()) + '</div><h2>' + esc(f.number) + ' · ' + esc(f.origin) + ' → ' + esc(f.destination) + '</h2></div>' +
             '<button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button>' +
           '</div>' +
           '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">' +
-            '<span class="badge ' + (isOpen ? 'rr' : 'site') + '">' + (isOpen ? '✓ T-80h seat drop OPEN' : ('Opens ' + esc(al.t80Text))) + '</span>' +
+            (mb && mb.label === "Qantas" ? '<span class="badge site">T−80h reminder: ' + esc(al.t80Text) + '</span>' : '') +
             '<span class="badge">' + esc(fmtDate(f.departureDate) + ' · ' + (f.departureTime || '')) + '</span>' +
           '</div>' +
           '<div style="display:grid;gap:0.75rem;margin-top:0.2rem;">' +
+            (mb ? '<a href="' + esc(mb.url) + '" target="_blank" rel="noopener" class="btn btn-primary" data-sd-open="' + esc(f.id) + '">' +
+              'Open ' + esc(mb.label) + ' Manage Booking →</a><p class="sub-txt">If you’ve saved a booking code, SwingMate copies it when you open the airline.</p>' :
+              '<p class="sub-txt">Open the airline or travel provider shown on your booking to check seat availability.</p>') +
+            seatPickerMarkup(preference) +
             '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.45rem;">' +
-              '<div class="tile-head"><span class="tile-kicker">1 · BOOKING REFERENCE (PNR)</span>' +
+              '<div class="tile-head"><label class="tile-kicker" for="sd-pnr">Booking reference (PNR)</label>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="sd-copy-pnr" data-fid="' + esc(f.id) + '" style="min-height:38px;padding:0.35rem 0.75rem;">Copy code</button>' +
               '</div>' +
               '<input id="sd-pnr" data-sd-fid="' + esc(f.id) + '" type="text" maxlength="8" placeholder="6-char code (e.g. ABC123)" value="' + esc(f.pnr || "") + '" style="font-weight:750;letter-spacing:0.08em;text-transform:uppercase;">' +
             '</div>' +
             '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.45rem;">' +
-              '<div class="tile-head"><span class="tile-kicker">2 · LAST NAME (STAYS ON THIS PHONE ONLY)</span>' +
+              '<div class="tile-head"><label class="tile-kicker" for="sd-surname">Last name (stays on this device)</label>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="sd-copy-surname" style="min-height:38px;padding:0.35rem 0.75rem;">Copy surname</button>' +
               '</div>' +
               '<input id="sd-surname" type="text" autocomplete="family-name" placeholder="Your surname for airline lookup" value="' + esc(surname) + '">' +
             '</div>' +
-            '<a id="sd-open-airline" href="' + esc(mb.url) + '" target="_blank" rel="noopener" class="btn btn-primary" data-sd-open="' + esc(f.id) + '" style="width:100%;font-size:0.95rem;">' +
-              (f.pnr ? ('Copy ' + esc(f.pnr) + ' &amp; open ' + esc(mb.label) + ' →') : ('Open ' + esc(mb.label) + ' Manage Booking →')) +
-            '</a>' +
             '<form id="sd-seat-form" data-fid="' + esc(f.id) + '" style="display:grid;grid-template-columns:1fr auto;gap:0.5rem;padding-top:0.4rem;border-top:1px solid var(--border);">' +
-              '<input id="sd-seat" type="text" maxlength="6" placeholder="Back? Save seat (e.g. 4A)" value="' + esc(f.seat || "") + '">' +
+              '<input id="sd-seat" aria-label="Seat confirmed with the airline" type="text" maxlength="6" placeholder="Confirmed seat (e.g. 4A)" value="' + esc(f.seat || "") + '">' +
               '<button type="submit" class="btn btn-secondary btn-sm">Save seat</button>' +
             '</form>' +
           '</div>'
         );
+        bindSeatPicker(preference);
       }
 
       var FIFO_AIRPORTS = {
@@ -970,6 +1163,13 @@
         GTE: "Groote Eylandt", ISA: "Mount Isa", MKY: "Mackay", TSV: "Townsville",
         ROK: "Rockhampton", DRW: "Darwin", PER: "Perth"
       };
+
+      var CITY_AIRPORTS = { ADL: "Adelaide", BNE: "Brisbane", MEL: "Melbourne", SYD: "Sydney" };
+
+      function airportName(code) {
+        var iata = String(code || "").trim().toUpperCase();
+        return FIFO_AIRPORTS[iata] || CITY_AIRPORTS[iata] || iata;
+      }
 
       function autoConfigureFromFlights(flights) {
         if (!Array.isArray(flights) || flights.length === 0) return false;
@@ -1022,14 +1222,6 @@
         else for (var i = 0; i < 5; i++) bytes[i] = Math.floor(Math.random() * 256);
         return "sm-" + Array.from(bytes, function (b) { return b.toString(36).padStart(2, "0"); }).join("").slice(0, 8);
       }
-      function minusMins(hhmm, m) {
-        var p = (hhmm || "").split(":");
-        if (p.length !== 2) return "";
-        var t = Number(p[0]) * 60 + Number(p[1]) - m;
-        if (t < 0) t += 1440;
-        return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
-      }
-
       /* Clean Fresh Default State — Zero Fake Flights, Expenses, or Savings */
       function freshState() {
         return {
@@ -1113,6 +1305,7 @@
       }
 
       var state = load();
+      var sampleSetupPattern = null;
       var authStatus = { google: false, microsoft: false, googleConfigured: true, microsoftConfigured: true };
       function refreshAuthStatus() {
         if (!navigator.onLine || !state.syncCode) return;
@@ -1160,10 +1353,12 @@
       var modalBody = document.getElementById("modal-body");
       function openModal(html) {
         modalBody.innerHTML = html;
+        modalRoot.inert = false;
         modalRoot.classList.add("open");
       }
       function closeModal() {
         modalRoot.classList.remove("open");
+        modalRoot.inert = true;
       }
 
       function computeDayInfo(iso, rosterObj) {
@@ -1520,14 +1715,14 @@
         return getWAPublicHolidays(yr)[iso] || "";
       }
 
-      function countOnSiteHolidaysNextYear() {
+      function countOnSiteHolidaysNextYear(roster) {
         var today = todayISO();
         var count = 0;
         var list = [];
         for (var i = 0; i < 365; i++) {
           var iso = addDays(today, i);
           var hol = getWAHoliday(iso);
-          if (hol && dayInfo(iso).onSite) {
+          if (hol && computeDayInfo(iso, roster).onSite) {
             count++;
             list.push({ iso: iso, name: hol });
           }
@@ -1535,9 +1730,10 @@
         return { count: count, list: list };
       }
 
-      function getRosterCycleStats() {
-        var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
-          ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
+      function getRosterCycleStats(roster) {
+        roster = roster || state.roster;
+        var blocks = Array.isArray(roster.customBlocks) && roster.customBlocks.length >= 2
+          ? roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
           : null;
         if (blocks && blocks.length >= 2) {
           var dayDays = 0, nightDays = 0, offDays = 0;
@@ -1552,14 +1748,15 @@
           var cyc = Math.max(1, onRaw + offDays);
           return { isCustom: true, dayDays: dayDays, nightDays: nightDays, onRaw: onRaw, on: on, off: offDays, cyc: cyc };
         }
-        var onSimple = Math.max(1, Number(state.roster.onDays) || 14);
-        var offSimple = Math.max(1, Number(state.roster.offDays) || 7);
+        var onSimple = Math.max(1, Number(roster.onDays) || 14);
+        var offSimple = Math.max(1, Number(roster.offDays) || 7);
         return { isCustom: false, dayDays: onSimple, nightDays: onSimple, onRaw: onSimple, on: onSimple, off: offSimple, cyc: onSimple + offSimple };
       }
 
-      function calcPay() {
-        var p = state.pay;
-        var cycStats = getRosterCycleStats();
+      function calcPay(p, roster) {
+        p = p || state.pay;
+        roster = roster || state.roster;
+        var cycStats = getRosterCycleStats(roster);
         var on = cycStats.on;
         var cyc = cycStats.cyc;
         var base = p.mode === "salary"
@@ -1579,7 +1776,7 @@
           : 0;
         var daily = cycStats.onRaw > 0 ? (swingGross / cycStats.onRaw) : 0;
         var swingsYr = 365 / cyc;
-        var phInfo = countOnSiteHolidaysNextYear();
+        var phInfo = countOnSiteHolidaysNextYear(roster);
         var phMult = Math.max(1, Number(p.pubHolMultiplier) || 2.5);
         var phBonusYr = phInfo.count * base * (phMult - 1);
         var yrGross = (swingGross * swingsYr) + phBonusYr;
@@ -1623,6 +1820,52 @@
         if (hh < 0) return null;
         dt.setHours(hh, mm, 0, 0);
         return dt;
+      }
+
+      var DEPARTURE_ZONES = {
+        PER: "Australia/Perth", KTA: "Australia/Perth", PHE: "Australia/Perth", ZNE: "Australia/Perth",
+        PBO: "Australia/Perth", BME: "Australia/Perth", KGI: "Australia/Perth", LEA: "Australia/Perth", KNX: "Australia/Perth",
+        GTE: "Australia/Darwin", DRW: "Australia/Darwin",
+        BNE: "Australia/Brisbane", ISA: "Australia/Brisbane", MKY: "Australia/Brisbane", TSV: "Australia/Brisbane", ROK: "Australia/Brisbane",
+        ADL: "Australia/Adelaide", SYD: "Australia/Sydney", MEL: "Australia/Melbourne"
+      };
+      var departureOffsetFormats = Object.create(null);
+
+      function departureOffsetMinutes(zone, instant) {
+        var formatter = departureOffsetFormats[zone] || (departureOffsetFormats[zone] =
+          new Intl.DateTimeFormat("en-GB", { timeZone: zone, timeZoneName: "longOffset" }));
+        var offset = formatter.formatToParts(instant).find(function (part) { return part.type === "timeZoneName"; });
+        var parts = /^GMT([+-])(\d\d):(\d\d)$/.exec(offset ? offset.value : "");
+        return parts ? (parts[1] === "-" ? -1 : 1) * (Number(parts[2]) * 60 + Number(parts[3])) : 0;
+      }
+
+      function departureClock(flight) {
+        var time = flight.departureTime || "";
+        return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : "";
+      }
+
+      function nextUpcomingFlight(flights, now) {
+        var next = null;
+        var earliest = Infinity;
+        flights.forEach(function (flight) {
+          if (!flight || !/^\d{4}-\d{2}-\d{2}$/.test(flight.departureDate || "")) return;
+          var time = departureClock(flight);
+          var wallTime = flight.departureDate + "T" + (time ? time + ":00" : "23:59:59");
+          var nominal = Date.parse(wallTime + "Z");
+          if (!Number.isFinite(nominal) || new Date(nominal).toISOString().slice(0, 10) !== flight.departureDate) return;
+
+          var zone = DEPARTURE_ZONES[String(flight.origin || "").trim().toUpperCase()];
+          var departure = Date.parse(wallTime);
+          if (zone) {
+            var estimate = nominal - departureOffsetMinutes(zone, nominal) * 60000;
+            departure = nominal - departureOffsetMinutes(zone, estimate) * 60000;
+          }
+          if (departure >= now && departure < earliest) {
+            earliest = departure;
+            next = flight;
+          }
+        });
+        return next;
       }
 
       /* Compute T-80h Seat Drop & T-24h Check-In timestamps */
@@ -1706,29 +1949,31 @@
 
       function buildFlightSniperICS(f) {
         var al = flightAlerts(f);
+        var mb = manageBookingUrl(f);
         var pnrTxt = f.pnr ? (" Booking code: " + f.pnr + ".") : "";
         var prefTxt = " Target seat: " + seatPrefLabel() + ".";
         var baseUrl = (window.location && window.location.origin && window.location.origin !== "null") ? (window.location.origin + window.location.pathname) : "";
         var grabUrl = baseUrl ? (baseUrl + buildGrabQuery(f)) : "";
-        var lines = [
-          "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//SeatSniper//EN",
-          "BEGIN:VEVENT",
-          "UID:t80-" + f.id + "@swingmate",
-          "DTSTART:" + toICSDateTime(al.t80),
-          "DTEND:" + toICSDateTime(new Date(al.t80.getTime() + 15 * 60000)),
-          "SUMMARY:" + cleanICSText("Qantas T-80h Seat Drop — " + f.number + " (" + f.origin + "→" + f.destination + ")"),
-          "DESCRIPTION:" + cleanICSText("80-hour seat drop opens now." + prefTxt + pnrTxt + (grabUrl ? (" Open 1-Tap Seat Drop: " + grabUrl) : ""))
-        ];
-        if (grabUrl) lines.push("URL;VALUE=URI:" + grabUrl);
+        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//SeatSniper//EN"];
+        if (mb && mb.label === "Qantas") {
+          lines.push(
+            "BEGIN:VEVENT",
+            "UID:t80-" + f.id + "@swingmate",
+            "DTSTART:" + toICSDateTime(al.t80),
+            "DTEND:" + toICSDateTime(new Date(al.t80.getTime() + 15 * 60000)),
+            "SUMMARY:" + cleanICSText("Check Qantas seats (T-80h) — " + f.number + " (" + f.origin + "→" + f.destination + ")"),
+            "DESCRIPTION:" + cleanICSText("Check Manage Booking for current seat availability." + prefTxt + pnrTxt + (grabUrl ? (" Open SwingMate Seat Assist: " + grabUrl) : ""))
+          );
+          if (grabUrl) lines.push("URL;VALUE=URI:" + grabUrl);
+          lines.push("BEGIN:VALARM", "TRIGGER:-PT5M", "ACTION:DISPLAY", "DESCRIPTION:Check Qantas seats in 5 mins", "END:VALARM", "END:VEVENT");
+        }
         lines.push(
-          "BEGIN:VALARM", "TRIGGER:-PT5M", "ACTION:DISPLAY", "DESCRIPTION:T-80h Seat Drop in 5 mins", "END:VALARM",
-          "END:VEVENT",
           "BEGIN:VEVENT",
           "UID:t24-" + f.id + "@swingmate",
           "DTSTART:" + toICSDateTime(al.t24),
           "DTEND:" + toICSDateTime(new Date(al.t24.getTime() + 15 * 60000)),
-          "SUMMARY:" + cleanICSText("Check-In Opens — " + f.number + " (" + f.origin + "→" + f.destination + ")"),
-          "DESCRIPTION:" + cleanICSText("24h online check-in opens now." + prefTxt + pnrTxt + (grabUrl ? (" Open 1-Tap Seat Drop: " + grabUrl) : ""))
+          "SUMMARY:" + cleanICSText("Check online check-in — " + f.number + " (" + f.origin + "→" + f.destination + ")"),
+          "DESCRIPTION:" + cleanICSText("Check the airline for its online check-in window." + prefTxt + pnrTxt + (grabUrl ? (" Open SwingMate Seat Assist: " + grabUrl) : ""))
         );
         if (grabUrl) lines.push("URL;VALUE=URI:" + grabUrl);
         lines.push(
@@ -1924,22 +2169,14 @@
         }).join("") + '</div>';
       }
 
-      function showThemePicker() {
-        openModal(
-          '<div class="tile-head"><div><div class="eyebrow">APPEARANCE</div><h2>Choose a theme</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Done</button></div>' +
-          '<div class="tile-kicker">DARK THEMES</div>' + renderThemeGrid("Dark") +
-          '<div class="tile-kicker" style="margin-top:0.25rem;">LIGHT THEMES</div>' + renderThemeGrid("Light")
-        );
-      }
-
       function showCampModal() {
         openModal(
-          '<div class="tile-head"><div><div class="eyebrow">CAMP &amp; SHUTTLE</div><h2>Update site details</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+          '<div class="tile-head"><h2>Camp and bus details</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
           '<form id="m-camp-form" style="display:grid;gap:0.75rem;">' +
             '<div class="field"><label for="mc-camp">Camp / Village</label><input id="mc-camp" type="text" placeholder="e.g. Karratha Village" value="' + esc(state.roster.campName) + '"></div>' +
             '<div class="grid-2">' +
               '<div class="field"><label for="mc-room">Room #</label><input id="mc-room" type="text" placeholder="e.g. B-214" value="' + esc(state.roster.roomNumber) + '"></div>' +
-              '<div class="field"><label for="mc-bus">Bus / Shuttle</label><input id="mc-bus" type="time" value="' + esc(state.roster.shuttleTime) + '"></div>' +
+              '<div class="field"><label for="mc-bus">Bus time</label><input id="mc-bus" type="time" value="' + esc(state.roster.shuttleTime) + '"></div>' +
             '</div>' +
             '<button type="submit" class="btn btn-primary">Save camp info</button>' +
           '</form>'
@@ -2007,11 +2244,11 @@
 
       /* Navigation */
       var TABS = [
-        { n:"Today", e:"SWING OVERVIEW", t:"Today", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>' },
+        { n:"Today", e:"SWINGMATE", t:"Today", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>' },
         { n:"Roster", e:"SWINGS & CALENDAR", t:"Roster", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' },
         { n:"Flights", e:"FLY IN & FLY HOME", t:"Flights", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>' },
-        { n:"Money", e:"PAY, SUPER & SAVINGS", t:"Money", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6"/></svg>' },
-        { n:"R&R", e:"TIME OFF & PACKING", t:"R&R", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' },
+        { n:"Money", e:"SUPER, SAVINGS & TAX", t:"Pay", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6"/></svg>' },
+        { n:"R&R", e:"LEAVE & PACKING", t:"Time off", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' },
         { n:"Settings", e:"THEME & BACKUP", t:"Settings", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
       ];
 
@@ -2036,23 +2273,27 @@
           },
           {
             q: "What is the 80-hour Qantas seat drop and why does it matter?",
-            a: "Qantas blocks the best forward aisle and window seats for Platinum flyers until 80 hours before departure. At T-80h they unlock for everyone else — if you jump in right when it opens, you beat the rush and avoid getting stuck in a middle seat."
+            a: "SwingMate can remind you to check Qantas Manage Booking 80 hours before departure. Use Pick a seat for a suggestion from an A–F seat map. Check the price and confirm with the airline."
           },
           {
             q: "How do I share my roster with my partner or family?",
             a: "Open the Roster tab and tap Partner live link. Text or WhatsApp that link to your partner — they can open it on their phone to see your live countdown and upcoming swings without changing any of your data."
           },
           {
+            q: "How do I set up Quick facts?",
+            a: "Use the buttons under Quick facts on Today to enter pay, add packing tasks or save camp and bus details. For weather, set your site name or airport."
+          },
+          {
             q: "Does this work offline in camp or on the plane?",
-            a: "Yes. Once you open SwingMate once, your roster, camp room, flights, pay numbers, and checklist are saved right on your phone. Everything works in flight mode or out in camp with zero reception, and syncs quietly when you get signal back."
+            a: "Yes. Open SwingMate online once. Your saved roster, camp details, flights, pay and packing list work offline. New bookings and weather need a connection."
           }
         ];
         return (
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Quick Help &amp; FAQs</h2></div>' +
+            '<div class="tile-head"><h2>Help &amp; FAQs</h2></div>' +
             '<div class="faq-list">' +
-              items.map(function (it, idx) {
-                return '<details class="faq-item"' + (idx === 0 ? ' open' : '') + '><summary><span>' + esc(it.q) + '</span>' + chev + '</summary><p>' + esc(it.a) + '</p></details>';
+              items.map(function (it) {
+                return '<details class="faq-item"><summary><span>' + esc(it.q) + '</span>' + chev + '</summary><p>' + esc(it.a) + '</p></details>';
               }).join("") +
             '</div>' +
           '</div>'
@@ -2060,6 +2301,72 @@
       }
 
       /* Views */
+      function sampleDates(start, count, today, flyHome) {
+        return Array.from({ length: count }, function (_, index) {
+          var date = addDays(start, index);
+          var label = parseISO(date).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+          return '<li' + (date === today ? ' aria-current="date"' : '') + '>' +
+            '<time datetime="' + date + '">' + label + '</time>' +
+            (date === today ? '<span class="sample-date-note">Today</span>' : '') +
+            (date === flyHome ? '<span class="sample-date-note">Fly home</span>' : '') +
+          '</li>';
+        }).join("");
+      }
+
+      function selectedSamplePattern() {
+        var label = document.querySelector('input[name="sample-pattern"]:checked').value;
+        return label === "2/1" ? { label: label, onDays: 14, offDays: 7 } : { label: label, onDays: 8, offDays: 6 };
+      }
+
+      function renderSampleSwing() {
+        var today = todayISO();
+        var roster = Object.assign({ startDate: addDays(today, -4) }, selectedSamplePattern());
+        var swing = computeDayInfo(today, roster);
+        var lastDayHome = addDays(swing.nextISO, roster.offDays - 1);
+        var paySetup = { mode: "flat", flatDayRate: 550 };
+        var pay = calcPay(paySetup, roster);
+        var homeDate = fmtDate(swing.nextISO);
+
+        document.getElementById("sample-roster-summary").textContent = "Next day home: " + homeDate + " · in " + swing.left + " days";
+        document.getElementById("sample-work-dates").innerHTML = sampleDates(roster.startDate, roster.onDays, today, swing.nextISO);
+        document.getElementById("sample-home-dates").innerHTML = sampleDates(swing.nextISO, roster.offDays, today, swing.nextISO);
+
+        document.getElementById("sample-overview").innerHTML = '<section class="tile hero span-7">' +
+            '<div class="tile-head"><span class="badge site">On site · Day ' + swing.day + ' of ' + swing.len + '</span><span class="sub-txt">Pilbara, WA</span></div>' +
+            '<h2 class="today-countdown">Home in <strong>' + swing.left + ' days</strong></h2>' +
+            '<p class="today-date">Roster date: <time datetime="' + swing.nextISO + '">' + homeDate + '</time></p>' +
+            '<p class="sub-txt">' + roster.onDays + ' on / ' + roster.offDays + ' off · Home until ' + fmtDate(lastDayHome) + '</p>' +
+          '</section>' +
+          '<section class="tile span-5 today-flight">' +
+            '<div class="tile-head"><h2>Flight home</h2><span class="badge rr">Fictional charter</span></div>' +
+            '<p class="today-flight-route">Karratha <span aria-hidden="true">→</span><span class="sr-only"> to </span> Perth</p>' +
+            '<p class="today-date"><strong>Departs 07:20</strong> · <time datetime="' + swing.nextISO + '">' + homeDate + '</time></p>' +
+            '<div class="today-flight-info sub-txt"><span>Arrives 09:20</span><span>WA local time</span></div>' +
+          '</section>' +
+          '<section class="bento span-12" aria-labelledby="sample-facts-title">' +
+            '<h2 class="span-12 today-facts-title" id="sample-facts-title">Quick facts</h2>' +
+            '<p class="sub-txt span-12">Example details only. Nothing here is saved to your SwingMate.</p>' +
+            '<article class="tile span-6">' +
+              '<h3 class="tile-kicker">Pay per swing</h3>' +
+              '<div class="stat-num">' + fmtMoney(pay.swingNet) + '</div>' +
+              '<p class="sub-txt">Estimated take-home. ' + roster.onDays + ' shifts × ' + fmtMoney(paySetup.flatDayRate) + ' = ' + fmtMoney(pay.swingGross) + ' before tax.</p>' +
+              '<p class="sub-txt">About ' + fmtMoney(pay.yrNet) + ' take-home per year.</p>' +
+            '</article>' +
+            '<article class="tile span-6">' +
+              '<h3 class="tile-kicker">Packing list</h3><div class="stat-num">2 of 3 packed</div>' +
+              '<p class="sub-txt">Packed: boots and hi-vis. Still to pack: charger.</p>' +
+            '</article>' +
+            '<article class="tile span-6">' +
+              '<h3 class="tile-kicker">Camp and bus</h3><div class="stat-num">05:20 bus</div>' +
+              '<p class="sub-txt">Sample Village · Room 14</p>' +
+            '</article>' +
+            '<article class="tile span-6">' +
+              '<h3 class="tile-kicker">Site weather</h3><div class="stat-num">Sunny · 35°C</div>' +
+              '<p class="sub-txt">Example forecast for Karratha: 24°C overnight, 5% chance of rain.</p>' +
+            '</article>' +
+          '</section>';
+      }
+
       function viewOnboarding() {
         var step = Number(state.ui.onbStep) || 1;
         var presets = [
@@ -2089,7 +2396,8 @@
                 '<div class="onb-perk"><div class="onb-icon">🗓️</div><div><strong>Live countdown to R&amp;R</strong><p class="sub-txt">Track days left on site, WA public holidays, and how to stack leave for 28 days straight off.</p></div></div>' +
                 '<div class="onb-perk"><div class="onb-icon">💰</div><div><strong>Take-home pay &amp; tax receipts</strong><p class="sub-txt">See real swing pay, super, and log boots/PPE for tax time.</p></div></div>' +
               '</div>' +
-              '<button type="button" class="btn btn-primary" style="width:100%;" data-onb-go="2">Get started →</button>' +
+              '<a class="btn btn-primary" style="width:100%;" href="#sample-swing">Try a sample swing →</a>' +
+              '<button type="button" class="btn btn-secondary" style="width:100%;" data-onb-go="2">Get started →</button>' +
               '<button type="button" class="btn btn-ghost" style="width:100%;color:var(--dim);" id="onb-skip">Skip &amp; open app</button>' +
             '</div>' +
           '</div>';
@@ -2111,22 +2419,23 @@
           '</div>';
         }
 
-        var sp = state.seatPref || { position: "Window", zone: "Front" };
+        var sp = seatPreference();
+        var pattern = sampleSetupPattern || state.roster;
         return '<div class="onb-wrap">' + dots +
           '<div class="tile hero" style="padding:1.5rem;gap:0.95rem;">' +
             '<div><div class="eyebrow">STEP 3 OF 3</div><h2 style="font-size:1.3rem;">Roster &amp; usual seat</h2></div>' +
             '<div class="grid-2">' +
               presets.map(function (p) {
-                var act = Number(state.roster.onDays) === p.on && Number(state.roster.offDays) === p.off;
-                return '<button type="button" class="theme-card' + (act ? ' active' : '') + '" data-onb-preset="' + p.on + ',' + p.off + ',' + p.l + '" style="flex-direction:column;align-items:flex-start;gap:0.15rem;min-height:56px;">' +
+                var act = Number(pattern.onDays) === p.on && Number(pattern.offDays) === p.off;
+                return '<button type="button" class="theme-card' + (act ? ' active' : '') + '" aria-pressed="' + act + '" data-onb-preset="' + p.on + ',' + p.off + ',' + p.l + '" style="flex-direction:column;align-items:flex-start;gap:0.15rem;min-height:56px;">' +
                   '<strong style="font-size:1rem;">' + p.l + ' Roster</strong>' +
                   '<span class="sub-txt" style="font-size:0.75rem;">' + p.sub + '</span>' +
                 '</button>';
               }).join("") +
             '</div>' +
             '<div class="grid-2">' +
-              '<div class="field"><label for="onb-on">Work days</label><input id="onb-on" type="number" min="1" max="90" value="' + esc(state.roster.onDays) + '"></div>' +
-              '<div class="field"><label for="onb-off">R&amp;R days</label><input id="onb-off" type="number" min="1" max="90" value="' + esc(state.roster.offDays) + '"></div>' +
+              '<div class="field"><label for="onb-on">Work days</label><input id="onb-on" type="number" min="1" max="90" value="' + esc(pattern.onDays) + '"></div>' +
+              '<div class="field"><label for="onb-off">R&amp;R days</label><input id="onb-off" type="number" min="1" max="90" value="' + esc(pattern.offDays) + '"></div>' +
             '</div>' +
             '<div class="field"><label for="onb-start">Swing start date</label><input id="onb-start" type="date" value="' + esc(state.roster.startDate) + '"></div>' +
             '<div class="field"><label for="onb-site">Site name (optional)</label><input id="onb-site" type="text" placeholder="e.g. Karratha, Newman, Pilbara" value="' + esc(state.roster.siteName) + '"></div>' +
@@ -2150,12 +2459,13 @@
           var cls = "seg" + (i < info.day ? (" done " + (info.onSite ? "site" : "rr")) : (i === info.day ? " now" : ""));
           segs += '<span class="' + cls + '"></span>';
         }
-        var nextF = state.flights.slice().sort(function(a,b){return a.departureDate.localeCompare(b.departureDate);}).find(function(f){return f.departureDate >= todayISO();});
+        var nextF = nextUpcomingFlight(state.flights, Date.now());
+        var daysLeft = info.left + (info.left === 1 ? " day" : " days");
         var doneC = state.checklist.filter(function(c){return c.done;}).length;
         var flipAdv = getNightFlipAdvice(todayISO());
         var locQ = getSiteLocationQuery();
         var wxData = locQ ? getCachedWeather(locQ.key) : null;
-        if (locQ && !wxData) loadSiteWeather();
+        if (locQ) loadSiteWeather();
         var wxTip = "";
         if (wxData && wxData.days && wxData.days.length) {
           var maxT = Math.max.apply(null, wxData.days.map(function (d) { return d.max; }));
@@ -2171,72 +2481,71 @@
           (!state.setupDone ? (
             '<div class="tile hero span-12">' +
               '<div class="tile-head">' +
-                '<div><div class="eyebrow">FRESH START</div><h2>Set your roster in 10 seconds</h2></div>' +
-                '<button type="button" class="btn btn-primary btn-sm" id="open-setup-btn">Set up swing</button>' +
+                '<h2>Set up your roster</h2>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="open-setup-btn">Set my roster</button>' +
               '</div>' +
-              '<p class="sub-txt">SwingMate starts completely blank—no fake flights or dummy numbers. Plug in your roster pattern and start date to lock in your countdown.</p>' +
-            '</div>'
-          ) : '') +
-
-          (flipAdv ? (
-            '<div class="tile hero span-12">' +
-              '<div class="tile-head"><div><div class="eyebrow">NIGHT SHIFT FLIP</div><h2>' + esc(flipAdv.title) + '</h2></div><span class="badge site">' + esc(flipAdv.badge) + '</span></div>' +
-              '<p class="sub-txt">' + esc(flipAdv.tip) + '</p>' +
+              '<p class="sub-txt">Add your days on, days off and start date to see when you’re home.</p>' +
             '</div>'
           ) : '') +
 
           '<div class="tile hero span-7">' +
             '<div class="tile-head">' +
-              '<span class="tile-kicker">' + (info.onSite ? ("ON SITE" + (state.roster.siteName ? " · " + esc(state.roster.siteName) : "")) : "ON R&amp;R · HOME") + '</span>' +
-              '<span class="badge ' + (info.onSite ? "site" : "rr") + '">Day ' + info.day + ' of ' + info.len + '</span>' +
+              '<span class="badge ' + (info.onSite ? "site" : "rr") + '">' + (info.onSite ? "On site" : "At home") + ' · Day ' + info.day + ' of ' + info.len + '</span>' +
+              (info.onSite && state.roster.siteName ? '<span class="sub-txt">' + esc(state.roster.siteName) + '</span>' : '') +
             '</div>' +
-            '<div class="big-num">' + info.left + ' <span>' + (info.left === 1 ? "day" : "days") + '</span></div>' +
-            '<p class="sub-txt">' + (info.onSite ? "Until R&amp;R · " : "Until fly-in · ") + fmtDate(info.nextISO) + '</p>' +
-            '<div class="segs">' + segs + '</div>' +
+            '<h2 class="today-countdown">' + (info.onSite ? "Home in " : "Back on site in ") + '<strong>' + daysLeft + '</strong></h2>' +
+            '<p class="today-date">Roster date: <time datetime="' + info.nextISO + '">' + fmtDate(info.nextISO) + '</time></p>' +
+            '<div class="segs" aria-hidden="true">' + segs + '</div>' +
           '</div>' +
 
-          '<div class="tile span-5">' +
+          '<section class="tile span-5 today-flight" aria-labelledby="today-flight-title">' +
             '<div class="tile-head">' +
-              '<span class="tile-kicker">NEXT FLIGHT</span>' +
-              '<button type="button" class="btn btn-ghost" id="open-flight-modal">+ Add</button>' +
+              '<h2 id="today-flight-title">Next flight</h2>' +
+              (nextF ? '<button type="button" class="btn btn-ghost" id="open-flight-modal">Add flight</button>' : '') +
             '</div>' +
             (nextF ? (
-              '<div style="display:grid;gap:0.65rem;">' +
-                '<div class="tile-head"><span class="badge ' + (nextF.direction==="out"?"rr":"site") + '">' + (nextF.direction==="out"?"Fly home":"Fly in") + '</span><span class="sub-txt" style="font-weight:650;">' + esc(nextF.number) + '</span></div>' +
-                '<div class="route">' +
-                  '<div><div class="iata">' + esc(nextF.origin) + '</div><div class="sub-txt" style="font-size:0.74rem;">' + fmtDate(nextF.departureDate) + ' · ' + esc(nextF.departureTime) + '</div></div>' +
-                  '<div class="route-bar">✈</div>' +
-                  '<div style="text-align:right"><div class="iata">' + esc(nextF.destination) + '</div><div class="sub-txt" style="font-size:0.74rem;">Arr ' + esc(nextF.arrivalTime) + '</div></div>' +
-                '</div>' +
-                '<div style="font-size:0.75rem;color:var(--accent);">Bag drop ~' + esc(minusMins(nextF.departureTime, 45)) + '</div>' +
+              '<p class="today-flight-route">' + esc(airportName(nextF.origin) || "Origin not set") + ' <span aria-hidden="true">→</span><span class="sr-only"> to </span> ' + esc(airportName(nextF.destination) || "Destination not set") + '</p>' +
+              '<p class="today-date">' + (departureClock(nextF) ? '<strong>Departs ' + departureClock(nextF) + '</strong> · ' : '') + '<time datetime="' + nextF.departureDate + '">' + fmtDate(nextF.departureDate) + '</time>' + (departureClock(nextF) ? '' : ' · Time not set') + '</p>' +
+              '<div class="today-flight-info sub-txt">' +
+                '<strong>' + esc(nextF.number || "Flight number not set") + '</strong>' +
+                (nextF.direction === "out" || nextF.direction === "in" ? '<span>' + (nextF.direction === "out" ? "Fly home" : "Fly in") + '</span>' : '') +
+                (nextF.arrivalTime ? '<span>Arrives ' + esc(nextF.arrivalTime) + '</span>' : '') +
+              '</div>' +
+              '<div class="tile-head">' +
+                '<button type="button" class="btn ' + (nextF.seat ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-seat-assist="' + esc(nextF.id) + '">' + (nextF.seat ? 'Seat options' : 'Pick a seat') + '</button>' +
+                (nextF.seat ? '<span class="badge rr">Seat ' + esc(nextF.seat) + '</span>' : '') +
               '</div>'
             ) : (
-              '<div class="empty-box"><span>No flights added yet</span><button type="button" class="btn btn-secondary btn-sm" id="open-flight-modal-2">Add flight</button></div>'
+              '<div class="empty-box"><span>No upcoming flights</span><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">Add flight</button></div>'
             )) +
-          '</div>' +
+          '</section>' +
 
+          '<section class="bento span-12" aria-labelledby="today-facts-title">' +
+          '<h2 class="span-12 today-facts-title" id="today-facts-title">Quick facts</h2>' +
           '<div class="tile span-3">' +
             (state.pay.hidePay
-              ? ('<span class="tile-kicker">TAX RECEIPTS</span><div class="stat-num">' + fmtMoney(state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);},0)) + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">Open vault →</button>')
-              : ('<span class="tile-kicker">EST. / SWING</span><div class="stat-num">' + (pay.swingGross > 0 ? fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) : "—") + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "Open pay →" : "Set rate →") + '</button>')) +
+              ? ('<h3 class="tile-kicker">Tax receipts</h3><div class="stat-num">' + fmtMoney(state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);},0)) + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">View receipts</button>')
+              : ('<h3 class="tile-kicker">Pay per swing</h3><div class="stat-num">' + (pay.swingGross > 0 ? fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) : "—") + '</div>' +
+                (pay.swingGross > 0 ? '<p class="sub-txt">' + (state.pay.estimateTax ? "Estimated take-home" : "Before tax") + '</p>' : '') +
+                '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "View pay" : "Set pay rate") + '</button>')) +
           '</div>' +
 
           '<div class="tile span-3">' +
-            '<span class="tile-kicker">R&amp;R TASKS</span>' +
-            '<div class="stat-num">' + doneC + ' / ' + state.checklist.length + '</div>' +
-            '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="R&R">Open list →</button>' +
+            '<h3 class="tile-kicker">Packing list</h3>' +
+            '<div class="stat-num">' + (state.checklist.length ? doneC + ' / ' + state.checklist.length : '—') + '</div>' +
+            '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="R&R">Open list</button>' +
           '</div>' +
 
           '<div class="tile span-6">' +
             '<div class="tile-head">' +
-              '<span class="tile-kicker">CAMP &amp; SHUTTLE</span>' +
-              '<button type="button" class="btn btn-ghost" id="open-camp-modal">' + (state.roster.campName ? "Edit" : "+ Set") + '</button>' +
+              '<h3 class="tile-kicker">Camp and bus</h3>' +
+              '<button type="button" class="btn btn-ghost" id="open-camp-modal">' + (state.roster.campName ? "Edit details" : "Add details") + '</button>' +
             '</div>' +
             (state.roster.campName || state.roster.roomNumber || state.roster.shuttleTime ? (
               '<div class="grid-3">' +
                 '<div><div class="tile-kicker">Village</div><strong>' + esc(state.roster.campName || "—") + '</strong></div>' +
                 '<div><div class="tile-kicker">Room</div><strong>' + esc(state.roster.roomNumber || "—") + '</strong></div>' +
-                '<div><div class="tile-kicker">Shuttle</div><strong>' + esc(state.roster.shuttleTime || "—") + '</strong></div>' +
+                '<div><div class="tile-kicker">Bus time</div><strong>' + esc(state.roster.shuttleTime || "—") + '</strong></div>' +
               '</div>'
             ) : (
               '<p class="sub-txt">Save your village, room number, and morning bus time here.</p>'
@@ -2246,9 +2555,10 @@
           (locQ ? (
             '<div class="tile span-12">' +
               '<div class="tile-head">' +
-                '<div><div class="eyebrow">SITE WEATHER · ' + esc(locQ.name.toUpperCase()) + '</div><h2>' + (wxTip ? esc(wxTip) : 'Forecast ready when online') + '</h2></div>' +
+                '<h3 class="tile-kicker">Site weather · ' + esc(locQ.name) + '</h3>' +
                 '<span class="badge site">' + (wxData && wxData.days && wxData.days[0] ? (wxIcon(wxData.days[0].code) + ' ' + wxData.days[0].max + '°C') : 'Open-Meteo') + '</span>' +
               '</div>' +
+              '<p class="sub-txt">' + (wxTip ? esc(wxTip) : 'Forecast not available yet. Check again when you’re online.') + '</p>' +
               (wxData && wxData.days ? (
                 '<div class="wx-grid">' +
                   wxData.days.map(function (d) {
@@ -2259,15 +2569,27 @@
                 '</div>'
               ) : '') +
             '</div>'
+          ) : (
+            '<div class="tile span-12">' +
+              '<div class="tile-head"><h3 class="tile-kicker">Site weather</h3><button type="button" class="btn btn-ghost" data-tab="Settings" data-focus="s-site">Set site</button></div>' +
+              '<p class="sub-txt">Add your site name or airport to see the forecast here.</p>' +
+            '</div>'
+          )) +
+
+          (flipAdv ? (
+            '<div class="tile span-12">' +
+              '<div class="tile-head"><div><div class="eyebrow">Night shift</div><h2>' + esc(flipAdv.title) + '</h2></div><span class="badge site">' + esc(flipAdv.badge) + '</span></div>' +
+              '<p class="sub-txt">' + esc(flipAdv.tip) + '</p>' +
+            '</div>'
           ) : '') +
+          '</section>' +
 
           '<div class="tile span-12">' +
-            '<div class="tile-head"><span class="tile-kicker">QUICK ACTIONS</span></div>' +
+            '<div class="tile-head"><h2>More tools</h2></div>' +
             '<div class="chips">' +
-              '<button type="button" class="btn btn-primary btn-sm" id="qa-flight">+ Add flight</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="qa-setup">Edit roster</button>' +
-              '<button type="button" class="btn btn-secondary btn-sm" data-tab="Roster">Add swings to iPhone Calendar</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-tab="Roster">Roster calendar</button>' +
             '</div>' +
           '</div>' +
           (function () {
@@ -2299,18 +2621,20 @@
       function renderFlightCard(f, opts) {
         var showRemove = !opts || opts.showRemove !== false;
         var al = flightAlerts(f);
+        var mb = manageBookingUrl(f);
+        var isQantas = mb && mb.label === "Qantas";
         return '<div class="row-item" style="flex-direction:column;align-items:stretch;">' +
           '<div class="tile-head"><div style="display:flex;align-items:center;gap:0.45rem;"><span class="badge '+(f.direction==="out"?"rr":"site")+'">'+(f.direction==="out"?"Fly home":"Fly in")+'</span><strong>'+esc(f.number)+'</strong><span class="sub-txt">'+esc(f.airline)+'</span></div>' + (showRemove ? '<button type="button" class="btn btn-danger btn-sm" data-del-f="'+esc(f.id)+'">Remove</button>' : '') + '</div>' +
           '<div class="route"><div><div class="iata">'+esc(f.origin)+'</div><div class="sub-txt" style="font-size:0.74rem;">'+fmtDate(f.departureDate)+' · '+esc(f.departureTime)+'</div></div><div class="route-bar">✈</div><div style="text-align:right"><div class="iata">'+esc(f.destination)+'</div><div class="sub-txt" style="font-size:0.74rem;">Arr '+esc(f.arrivalTime)+'</div></div></div>' +
           '<div style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid var(--border);display:grid;gap:0.55rem;">' +
             '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;font-size:0.78rem;color:var(--muted);">' +
-              '<span>🎯 Seat drop (T-80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' +
-              '<span>✅ Check-in (T-24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
+              (isQantas ? '<span>🎯 Check seats (T-80h): <strong style="color:var(--accent);">'+esc(al.t80Text)+'</strong></span>' : '') +
+              '<span>Check-in reminder (T-24h): <strong>'+esc(al.t24Text)+'</strong></span>' +
             '</div>' +
             '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
-              '<button type="button" class="btn btn-primary btn-sm" data-qantas-go="'+esc(f.id)+'">'+(f.pnr ? 'Grab '+esc(seatPrefLabel())+' · Copy '+esc(f.pnr) : 'Grab '+esc(seatPrefLabel())+' in Qantas')+'</button>' +
+              '<button type="button" class="btn btn-primary btn-sm" data-seat-assist="'+esc(f.id)+'">'+(f.seat ? 'Seat options' : 'Pick a seat')+'</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-set-seat="'+esc(f.id)+'">'+(f.seat ? 'Seat '+esc(f.seat) : '+ Save seat #')+'</button>' +
-              '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">Add seat &amp; check-in reminders to Calendar</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">'+(isQantas ? 'Add seat &amp; check-in reminders' : 'Add check-in reminder')+'</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -2467,8 +2791,8 @@
           '</div>' +
 
           '<div class="tile span-12">' +
-            '<div class="tile-head"><div><div class="eyebrow">LOCK-SCREEN ALERTS</div><h2>Remind me when Qantas seats &amp; check-in open</h2></div><span class="badge ' + (state.pushAlerts ? "rr" : "") + '">' + (state.pushAlerts ? "Alerts On" : "Alerts Off") + '</span></div>' +
-            '<p class="sub-txt">Get a real lock-screen ping on your iPhone 80 hours before take-off (when forward Qantas seats unlock) and 24 hours before (when check-in opens).</p>' +
+            '<div class="tile-head"><div><div class="eyebrow">LOCK-SCREEN ALERTS</div><h2>Seat &amp; check-in reminders</h2></div><span class="badge ' + (state.pushAlerts ? "rr" : "") + '">' + (state.pushAlerts ? "Alerts On" : "Alerts Off") + '</span></div>' +
+            '<p class="sub-txt">Get a reminder to check Qantas seats 80 hours before take-off, and to check airline check-in 24 hours before.</p>' +
             '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">' +
               '<button type="button" class="btn ' + (state.pushAlerts ? "btn-secondary" : "btn-primary") + '" id="toggle-push-btn">' + (state.pushAlerts ? "Turn off lock-screen alerts" : "Turn on lock-screen alerts") + '</button>' +
             '</div>' +
@@ -2486,14 +2810,14 @@
             var zoneOpts = ["Front", "Exit Row", "Back"];
             return '<div class="tile span-12">' +
               '<div class="tile-head"><div><div class="eyebrow">SEAT PREFERENCE</div><h2>Your usual seat</h2></div><span class="badge site">' + esc(seatPrefLabel()) + '</span></div>' +
-              '<p class="sub-txt">We include this in your 80-hour seat-drop &amp; check-in alerts so you know what to grab fast.</p>' +
+              '<p class="sub-txt">Seat Assist uses this to suggest an available seat. We also include it in seat and check-in reminders.</p>' +
               '<div class="chips">' +
                 posOpts.map(function (p) { return '<button type="button" class="chip' + (sp.position === p ? ' active' : '') + '" data-seat-pos="' + p + '">' + p + '</button>'; }).join("") +
               '</div>' +
               '<div class="chips">' +
                 zoneOpts.map(function (z) { return '<button type="button" class="chip' + (sp.zone === z ? ' active' : '') + '" data-seat-zone="' + z + '">' + z + '</button>'; }).join("") +
               '</div>' +
-              '<div class="field" style="padding-top:0.35rem;border-top:1px solid var(--border);"><label for="f-surname">Last name for 1-Tap Seat Drop (saved on this phone only)</label><input id="f-surname" type="text" autocomplete="family-name" placeholder="Your surname for Qantas / Virgin lookup" value="' + esc(getLocalSurname()) + '"></div>' +
+              '<div class="field" style="padding-top:0.35rem;border-top:1px solid var(--border);"><label for="f-surname">Last name for Seat Assist (saved on this device only)</label><input id="f-surname" type="text" autocomplete="family-name" placeholder="Your surname for the airline booking" value="' + esc(getLocalSurname()) + '"></div>' +
             '</div>';
           })() +
           renderFAQ()
@@ -2640,6 +2964,7 @@
               '<button type="button" class="btn btn-primary btn-sm" id="exp-json">Save a backup</button>' +
               '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Restore backup<input id="imp-json" type="file" accept=".json,application/json" hidden></label>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="replay-intro">Replay intro guide</button><button type="button" class="btn btn-danger btn-sm" id="wipe-all">Clear all data</button>' +
+              '<a class="btn btn-secondary btn-sm" href="#sample-swing">Try a sample swing</a>' +
             '</div>' +
           '</div>'
         );
@@ -2647,21 +2972,18 @@
 
       function render() {
         applyTheme();
-        document.getElementById("side-nav").innerHTML = TABS.map(function(t){
-          return '<button type="button" class="nav-btn'+(state.tab===t.n?" active":"")+'" data-tab="'+t.n+'">'+t.i+'<span>'+t.n+'</span></button>';
-        }).join("");
-        document.getElementById("mob-nav").innerHTML = TABS.map(function(t){
-          return '<button type="button" class="m-btn'+(state.tab===t.n?" active":"")+'" data-tab="'+t.n+'">'+t.i+'<span>'+t.n+'</span></button>';
-        }).join("");
+        [{ id: "side-nav", buttonClass: "nav-btn" }, { id: "mob-nav", buttonClass: "m-btn" }].forEach(function (nav) {
+          document.getElementById(nav.id).innerHTML = TABS.map(function (tab) {
+            var active = state.tab === tab.n;
+            return '<button type="button" class="' + nav.buttonClass + (active ? ' active" aria-current="page"' : '"') +
+              ' data-tab="' + esc(tab.n) + '">' + tab.i + '<span>' + esc(tab.t) + '</span></button>';
+          }).join("");
+        });
         document.getElementById("side-roster").textContent = state.roster.label + " · " + state.roster.onDays + " on / " + state.roster.offDays + " off";
 
         var cur = TABS.find(function(t){return t.n===state.tab;}) || TABS[0];
         document.getElementById("p-eyebrow").textContent = cur.e;
         document.getElementById("p-title").textContent = cur.t;
-
-        var inf = dayInfo(todayISO());
-        document.getElementById("status-dot").className = "dot " + (inf.onSite ? "site" : "");
-        document.getElementById("status-txt").textContent = inf.onSite ? ("On Site · D" + inf.day) : ("R&R · D" + inf.day);
 
         var root = document.getElementById("app");
         var shared = getPartnerShare();
@@ -2720,11 +3042,29 @@
       document.addEventListener("click", function (e) {
         if (e.target.closest("[data-close-modal]") || e.target === modalRoot) { closeModal(); return; }
 
-        var tb = e.target.closest("[data-tab]");
-        if (tb) { state.tab = tb.getAttribute("data-tab"); state.setupDone = true; save(); render(); window.scrollTo(0,0); return; }
+        if (e.target.id === "sample-setup") {
+          sampleSetupPattern = selectedSamplePattern();
+          state.ui.onbStep = 3;
+          window.location.hash = "";
+          if (appStarted) render();
+          return;
+        }
 
-        if (e.target.closest("#cycle-theme-btn")) {
-          showThemePicker();
+        var tb = e.target.closest("[data-tab]");
+        if (tb) {
+          sampleSetupPattern = null;
+          state.tab = tb.getAttribute("data-tab");
+          state.setupDone = true;
+          save();
+          render();
+          var field = tb.dataset.focus && document.getElementById(tb.dataset.focus);
+          if (field) {
+            field.scrollIntoView({ block: "center" });
+            field.focus({ preventScroll: true });
+          } else {
+            window.scrollTo(0, 0);
+            document.getElementById("p-title").focus({ preventScroll: true });
+          }
           return;
         }
         var th = e.target.closest("[data-theme-set]");
@@ -2732,18 +3072,13 @@
           state.theme = th.getAttribute("data-theme-set");
           save();
           render();
-          if (modalRoot.classList.contains("open")) showThemePicker();
           var foundT = ALL_THEMES.find(function (x) { return x.id === state.theme; });
           toast("Theme: " + (foundT ? foundT.n : state.theme));
           return;
         }
 
         if (e.target.closest("#open-setup-btn") || e.target.closest("#qa-setup")) { showSetupModal(); return; }
-        if (e.target.closest("#open-flight-modal-2") || e.target.closest("#qa-flight")) { state.tab = "Flights"; state.setupDone = true; save(); render(); window.scrollTo(0, 0); return; }
-        if (e.target.closest("#open-flight-modal")) {
-          if (state.tab !== "Flights") { state.tab = "Flights"; state.setupDone = true; save(); render(); window.scrollTo(0, 0); return; }
-          showFlightModal(); return;
-        }
+        if (e.target.closest("#open-flight-modal")) { showFlightModal(); return; }
         if (e.target.closest("#open-camp-modal")) { showCampModal(); return; }
         if (e.target.closest("#qa-shortcut")) { showShortcutModal(); return; }
 
@@ -2879,17 +3214,22 @@
         var onbGo = e.target.closest("[data-onb-go]");
         if (onbGo) {
           state.ui.onbStep = Number(onbGo.getAttribute("data-onb-go")) || 1;
+          if (state.ui.onbStep !== 3) sampleSetupPattern = null;
           render(); window.scrollTo(0, 0); return;
         }
         var onbPr = e.target.closest("[data-onb-preset]");
         if (onbPr) {
           var pts = onbPr.getAttribute("data-onb-preset").split(",");
-          state.roster.onDays = Number(pts[0]) || 14;
-          state.roster.offDays = Number(pts[1]) || 7;
-          state.roster.label = pts[2] || (state.roster.onDays + "/" + state.roster.offDays);
-          save(); render(); return;
+          var pattern = sampleSetupPattern || state.roster;
+          pattern.onDays = Number(pts[0]) || 14;
+          pattern.offDays = Number(pts[1]) || 7;
+          pattern.label = pts[2] || (pattern.onDays + "/" + pattern.offDays);
+          if (!sampleSetupPattern) save();
+          render(); return;
         }
         if (e.target.id === "onb-skip" || e.target.id === "onb-finish") {
+          if (e.target.id === "onb-finish" && sampleSetupPattern) Object.assign(state.roster, sampleSetupPattern);
+          sampleSetupPattern = null;
           state.setupDone = true;
           state.tab = "Today";
           save(); render(); window.scrollTo(0, 0);
@@ -2911,6 +3251,7 @@
           return;
         }
         if (e.target.id === "replay-intro") {
+          sampleSetupPattern = null;
           state.setupDone = false;
           state.tab = "Today";
           state.ui.onbStep = 1;
@@ -2925,13 +3266,9 @@
         var sbtn = e.target.closest("[data-set-seat]");
         if (sbtn) { showSeatModal(sbtn.getAttribute("data-set-seat")); return; }
 
-        var qgo = e.target.closest("[data-qantas-go]");
-        if (qgo) {
-          var fl2 = state.flights.find(function(x){return x.id===qgo.getAttribute("data-qantas-go");});
-          if (fl2) {
-            if (fl2.pnr) copyText(fl2.pnr, "Copied booking code " + fl2.pnr);
-            showSeatDropModal(fl2.id);
-          }
+        var seatAssist = e.target.closest("[data-seat-assist]");
+        if (seatAssist) {
+          showSeatDropModal(seatAssist.getAttribute("data-seat-assist"));
           return;
         }
         if (e.target.id === "sd-copy-pnr") {
@@ -2956,7 +3293,6 @@
         if (sdOpen) {
           var flOpen = state.flights.find(function(x){ return x.id === sdOpen.getAttribute("data-sd-open"); });
           if (flOpen && flOpen.pnr) copyText(flOpen.pnr, "Copied " + flOpen.pnr + " — paste in Manage Booking");
-          else if (getLocalSurname()) copyText(getLocalSurname(), "Copied surname — opening Manage Booking");
           return;
         }
 
@@ -3156,8 +3492,12 @@
         var id = e.target.id, v = e.target.value;
         if (id==="r-on") { state.roster.onDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
         else if (id==="r-off") { state.roster.offDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
-        else if (id==="onb-on") { state.roster.onDays = Math.max(1, Number(v) || 1); state.roster.label = state.roster.onDays + "/" + state.roster.offDays; save(); }
-        else if (id==="onb-off") { state.roster.offDays = Math.max(1, Number(v) || 1); state.roster.label = state.roster.onDays + "/" + state.roster.offDays; save(); }
+        else if (id==="onb-on" || id==="onb-off") {
+          var pattern = sampleSetupPattern || state.roster;
+          pattern[id === "onb-on" ? "onDays" : "offDays"] = Math.min(90, Math.max(1, Math.floor(Number(v)) || 1));
+          pattern.label = pattern.onDays + "/" + pattern.offDays;
+          if (!sampleSetupPattern) save();
+        }
         else if (id==="onb-start") { state.roster.startDate = v; save(); }
         else if (id==="onb-site") { state.roster.siteName = v; save(); }
         else if (id==="r-start") { state.roster.startDate=v; state.setupDone=true; save(); render(); }
@@ -3183,16 +3523,15 @@
           if (sdFl) {
             sdFl.pnr = v.trim().toUpperCase();
             save();
-            var sdBtn = document.getElementById("sd-open-airline");
-            if (sdBtn) {
-              var mb = manageBookingUrl(sdFl);
-              sdBtn.textContent = sdFl.pnr ? ("Copy " + sdFl.pnr + " & open " + mb.label + " →") : ("Open " + mb.label + " Manage Booking →");
-            }
           }
         }
       });
 
       document.addEventListener("change", function (e) {
+        if (e.target.name === "sample-pattern") {
+          renderSampleSwing();
+          return;
+        }
         if (e.target.id === "p-tax") { state.pay.estimateTax = e.target.checked; save(); render(); return; }
         var ck = e.target.getAttribute("data-ck");
         if (ck) { var it = state.checklist.find(function(x){return x.id===ck;}); if (it) it.done = e.target.checked; save(); render(); return; }
@@ -3554,39 +3893,70 @@
         }
       }
 
-      handleLaunchQuery();
-      render();
-      tryOpenPendingGrab();
-      refreshAuthStatus();
+      function startApp() {
+        handleLaunchQuery();
+        render();
+        tryOpenPendingGrab();
+        refreshAuthStatus();
 
-      /* Silent background sync on startup */
-      if (navigator.onLine && state.syncCode) {
-        fetch("./api/state/" + encodeURIComponent(state.syncCode))
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (doc) {
-            if (doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
-              state = Object.assign(freshState(), doc.state, { syncCode: state.syncCode, updatedAt: doc.updatedAt });
-              save(true);
-              render();
-              tryOpenPendingGrab();
-              refreshAuthStatus();
-            }
-          })
-          .catch(function () {});
+        /* Silent background sync on startup */
+        if (navigator.onLine && state.syncCode) {
+          fetch("./api/state/" + encodeURIComponent(state.syncCode))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (doc) {
+              if (doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
+                state = Object.assign(freshState(), doc.state, { syncCode: state.syncCode, updatedAt: doc.updatedAt });
+                save(true);
+                render();
+                tryOpenPendingGrab();
+                refreshAuthStatus();
+              }
+            })
+            .catch(function () {});
 
-        fetch("./api/flights/" + encodeURIComponent(state.syncCode))
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (data) {
-            if (!data || !Array.isArray(data.flights)) return;
-            var added = 0;
-            data.flights.forEach(function (f) {
-              var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
-              if (!dup) { state.flights.push(f); added++; }
-            });
-            if (added > 0) { save(); render(); tryOpenPendingGrab(); }
-          })
-          .catch(function () {});
+          fetch("./api/flights/" + encodeURIComponent(state.syncCode))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) {
+              if (!data || !Array.isArray(data.flights)) return;
+              var added = 0;
+              data.flights.forEach(function (f) {
+                var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
+                if (!dup) { state.flights.push(f); added++; }
+              });
+              if (added > 0) { save(); render(); tryOpenPendingGrab(); }
+            })
+            .catch(function () {});
+        }
       }
+
+      var appStarted = false;
+      function showCurrentView() {
+        var sampleOpen = window.location.hash === "#sample-swing";
+        var sample = document.getElementById("sample-swing");
+        var wasSampleOpen = !sample.hidden;
+        sample.hidden = !sampleOpen;
+        document.getElementById("app-shell").hidden = sampleOpen;
+        document.getElementById("mob-nav").hidden = sampleOpen;
+
+        if (sampleOpen) {
+          renderSampleSwing();
+          document.getElementById("sample-help").innerHTML = renderFAQ();
+          document.getElementById("sample-setup").hidden = state.setupDone || state.tab !== "Today";
+          document.getElementById("sample-title").focus();
+        } else {
+          if (!appStarted) {
+            appStarted = true;
+            startApp();
+          }
+          if (wasSampleOpen) document.getElementById("p-title").focus();
+        }
+      }
+
+      window.addEventListener("hashchange", showCurrentView);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && appStarted && state.tab === "Today" && document.getElementById("sample-swing").hidden) render();
+      });
+      showCurrentView();
     })();
   </script>
 </body>
