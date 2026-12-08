@@ -268,14 +268,39 @@ export function extractFlightsFromText(raw) {
   }
   if (flights.length > 0) return flights;
 
-  // 2. Fallback to plain-text / HTML email extraction
-  const single = parseSingleFlight(text);
-  if (single) flights.push(single);
-  return flights;
+  // Keep itinerary rows separate so dates and routes don't leak between legs.
+  const rows = text.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<br\b[^>]*\/?>|<\/(?:div|p|tr|li)>/gi, "\n").split(/\r?\n/);
+  const flightNumbers = /\b(?:QF|VA|JQ|ZL|QQ|TL|XR)\s?\d{2,4}\b/gi;
+  const unique = new Map();
+  const reference = bookingReference(cleanFlightText(text));
+  function addLeg(row) {
+    const flight = parseSingleFlight(row, { strict: true });
+    if (!flight) return;
+    flight.pnr ||= reference;
+    unique.set(`${flight.number}|${flight.departureDate}|${flight.origin}|${flight.destination}`, flight);
+  }
+  for (const row of rows) {
+    if ([...row.matchAll(flightNumbers)].length === 1) addLeg(row);
+  }
+  const clean = cleanFlightText(text);
+  const markers = [...clean.matchAll(flightNumbers)];
+  if (markers.length > 1) {
+    const completeNumbers = new Set([...unique.values()].map(flight => flight.number));
+    for (let i = 0; i < markers.length; i++) {
+      // Don't reparse leg numbers already captured from a complete itinerary row.
+      if (completeNumbers.has(markers[i][0].replace(/\s/g, "").toUpperCase())) continue;
+      const row = clean.slice(markers[i].index, markers[i + 1]?.index);
+      addLeg(row);
+    }
+  } else if (!unique.size && markers.length === 1) {
+    addLeg(clean);
+  }
+  return [...unique.values()];
 }
 
-export function parseSingleFlight(text) {
-  const clean = String(text || "")
+function cleanFlightText(text) {
+  return String(text || "")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<[^>]+>/g, " ")
@@ -283,13 +308,16 @@ export function parseSingleFlight(text) {
     .replace(/&rarr;/gi, "->")
     .replace(/\s+/g, " ")
     .trim();
+}
 
+function bookingReference(clean) {
+  return (clean.match(/\b(?:booking\s*(?:reference|ref|code)|reference|ref|pnr|confirmation(?:\s*number)?|record\s*locator)\b[:\s#-]+([A-Z0-9]{6})\b/i)?.[1] || "").toUpperCase();
+}
+
+export function parseSingleFlight(text, { strict = false } = {}) {
+  const clean = cleanFlightText(text);
   const fm = clean.match(/\b(QF|VA|JQ|ZL|QQ|TL|XR)\s?(\d{2,4})\b/i);
   if (!fm) return null;
-
-  const pnrM = clean.match(
-    /\b(?:booking\s*(?:reference|ref|code)|reference|ref|pnr|confirmation(?:\s*number)?|record\s*locator)\b[:\s#-]+([A-Z0-9]{6})\b/i
-  );
 
   // Match "PER -> KTA", "PER to KTA", or "Perth (PER) to Karratha (KTA)"
   const parenRm = clean.match(/\(([A-Z]{3})\)\s*(?:->|→|-|to)\s*[^()]*\(([A-Z]{3})\)/);
@@ -308,15 +336,18 @@ export function parseSingleFlight(text) {
   }
 
   const times = clean.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g) || [];
-  let depDate = new Date().toISOString().slice(0, 10);
+  let depDate = "";
   const isoM = clean.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   if (isoM) {
     depDate = isoM[1];
   } else {
-    const dm = clean.match(
+    const au = clean.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+    const dm = !au && clean.match(
       /\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+(20\d{2}))?\b/i
     );
-    if (dm) {
+    if (au) {
+      depDate = `${au[3]}-${au[2].padStart(2, "0")}-${au[1].padStart(2, "0")}`;
+    } else if (dm) {
       const mos = {
         jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
         jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
@@ -326,19 +357,23 @@ export function parseSingleFlight(text) {
     }
   }
 
+  const parsedDate = new Date(`${depDate}T00:00:00Z`);
+  if (strict && (!origin || !dest || origin === dest || !Number.isFinite(+parsedDate) ||
+      parsedDate.toISOString().slice(0, 10) !== depDate)) return null;
+  depDate ||= new Date().toISOString().slice(0, 10);
   const code = fm[1].toUpperCase();
   return {
     id: crypto.randomUUID(),
     direction: dest === "PER" ? "out" : "in",
     airline: AIRLINE_MAP[code] || "FIFO",
     number: code + fm[2],
-    pnr: pnrM ? pnrM[1].toUpperCase() : "",
+    pnr: bookingReference(clean),
     origin: origin || "PER",
     destination: dest || "SITE",
     departureDate: depDate,
-    departureTime: times[0] ? times[0].padStart(5, "0") : "06:00",
+    departureTime: times[0] ? times[0].padStart(5, "0") : strict ? "" : "06:00",
     arrivalDate: depDate,
-    arrivalTime: times[1] ? times[1].padStart(5, "0") : "08:00",
+    arrivalTime: times[1] ? times[1].padStart(5, "0") : strict ? "" : "08:00",
     source: "email-auto-import"
   };
 }
