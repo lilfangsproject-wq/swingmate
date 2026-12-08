@@ -442,38 +442,54 @@ function decodeB64UrlText(str) {
   }
 }
 
-function extractGmailParts(payload, out = []) {
-  if (!payload) return out;
-  if (payload.body && payload.body.data && (!payload.mimeType || payload.mimeType.startsWith("text/"))) {
+function extractGmailParts(payload, out, calendarAttachments) {
+  if (!payload) return;
+  if (payload.body?.data && (!payload.mimeType || payload.mimeType.startsWith("text/") || payload.mimeType === "application/ics")) {
     out.push(decodeB64UrlText(payload.body.data));
+  } else if (payload.body?.attachmentId && payload.body.size <= MAX_EMAIL_BYTES &&
+      (/\.ics$/i.test(payload.filename || "") || ["text/calendar", "application/ics"].includes(payload.mimeType))) {
+    calendarAttachments.push(payload.body.attachmentId);
   }
   if (Array.isArray(payload.parts)) {
-    for (const part of payload.parts) extractGmailParts(part, out);
+    for (const part of payload.parts) extractGmailParts(part, out, calendarAttachments);
   }
-  return out;
 }
 
-async function syncProviderForUser(provider, syncCode, accessToken, env) {
+async function syncProviderForUser(provider, syncCode, accessToken, env, manual = false) {
   const allFound = [];
+  let incomplete = false;
   if (provider === "google") {
-    const q = '(Qantas OR Virgin OR Alliance OR "Network Aviation" OR CTM OR FCM) (flight OR booking OR itinerary OR confirmation) newer_than:90d';
-    const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}&maxResults=15`;
+    const q = '{filename:ics "flight itinerary" "flight booking" "e-ticket" ({Qantas Virgin Alliance "Network Aviation" CTM FCM Rex Jetstar Airnorth} {flight booking itinerary confirmation})} newer_than:1y';
+    const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(q)}&maxResults=${manual ? 25 : 15}`;
     const listRes = await fetch(listUrl, {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
-    if (!listRes.ok) return 0;
+    if (!listRes.ok) throw new Error(`Gmail search failed (${listRes.status})`);
     const listData = await listRes.json();
     const msgs = Array.isArray(listData.messages) ? listData.messages : [];
+    let attachmentsRemaining = 5;
     for (const m of msgs) {
-      const msgRes = await fetch(
-        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(m.id)}?format=full`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
-      if (!msgRes.ok) continue;
+      const messageUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(m.id)}`;
+      const headers = { Authorization: `Bearer ${accessToken}` };
+      const msgRes = await fetch(`${messageUrl}?format=full`, { headers });
+      if (!msgRes.ok) {
+        incomplete = true;
+        continue;
+      }
       const msgData = await msgRes.json();
       const subj =
         (msgData.payload?.headers || []).find((h) => h.name?.toLowerCase() === "subject")?.value || "";
-      const parts = extractGmailParts(msgData.payload);
+      const parts = [];
+      const calendarAttachments = [];
+      extractGmailParts(msgData.payload, parts, calendarAttachments);
+      for (const id of calendarAttachments.slice(0, attachmentsRemaining)) {
+        attachmentsRemaining--;
+        try {
+          const attachment = await fetch(`${messageUrl}/attachments/${encodeURIComponent(id)}`, { headers });
+          if (!attachment.ok) { incomplete = true; continue; }
+          parts.push(decodeB64UrlText((await attachment.json()).data));
+        } catch { incomplete = true; }
+      }
       const parsed = extractFlightsFromText(`${subj}\n${parts.join("\n")}`);
       for (const f of parsed) {
         f.source = "gmail-auto-import";
@@ -481,33 +497,17 @@ async function syncProviderForUser(provider, syncCode, accessToken, env) {
       }
     }
   } else if (provider === "microsoft") {
-    const seenIds = new Set();
-    const msgs = [];
     const keywords = [
       "Qantas", "Virgin Australia", "Alliance", "Network Aviation", "CTM", "FCM", "Rex", "Jetstar", "Airnorth",
       "itinerary", "booking confirmation", "e-ticket"
     ];
     const searchQ = keywords.map(k => `"${k}"`).join(" OR ");
-    const endpoints = [
-      `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(searchQ)}&$top=10&$select=id,subject,receivedDateTime,body`,
-    ];
-    for (const ep of endpoints) {
-      try {
-        const res = await fetch(ep, {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-        if (!res.ok) continue;
-        const data = await res.json();
-        for (const m of (Array.isArray(data.value) ? data.value : [])) {
-          if (m.id && !seenIds.has(m.id)) {
-            seenIds.add(m.id);
-            msgs.push(m);
-          }
-        }
-      } catch {}
-    }
-    const cutoff = Date.now() - 90 * 86400000;
-    for (const m of msgs) {
+    const endpoint = `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(`"${searchQ.replaceAll('"', '\\"')}"`)}&$top=${manual ? 25 : 10}&$select=id,subject,receivedDateTime,body`;
+    const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!res.ok) throw new Error(`Outlook search failed (${res.status})`);
+    const data = await res.json();
+    const cutoff = Date.now() - 365 * 86400000;
+    for (const m of Array.isArray(data.value) ? data.value : []) {
       if (m.receivedDateTime && Date.parse(m.receivedDateTime) < cutoff) continue;
       const parsed = extractFlightsFromText(`${m.subject || ""}\n${m.body?.content || ""}`);
       for (const f of parsed) {
@@ -516,7 +516,9 @@ async function syncProviderForUser(provider, syncCode, accessToken, env) {
       }
     }
   }
-  return mergeFlightsIntoKV(syncCode, allFound, env);
+  const added = await mergeFlightsIntoKV(syncCode, allFound, env);
+  if (incomplete) throw new Error("Some Gmail booking messages could not be read");
+  return added;
 }
 
 async function refreshAccessToken(provider, refreshToken, env) {
@@ -772,7 +774,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("google", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?tab=Flights&connected=google`, 302);
+      return Response.redirect(`${url.origin}/?v=43&tab=Flights&connected=google`, 302);
     }
 
     // OAuth: Start Microsoft / Outlook
@@ -837,7 +839,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("microsoft", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?tab=Flights&connected=microsoft`, 302);
+      return Response.redirect(`${url.origin}/?v=43&tab=Flights&connected=microsoft`, 302);
     }
 
     // OAuth status: GET /api/auth/status/:syncCode
@@ -1047,27 +1049,33 @@ export default {
       const rl = await rateLimitCheck(env, `flights:${ip}`, 240, 3600000);
       if (!rl.allowed) return rateLimited(rl);
       if (request.method === "GET") {
-      for (const prov of ["microsoft", "google"]) {
-        const key = `oauth:${prov}:${code}`;
-        const rec = await env.SWINGMATE_KV.get(key, "json");
-        if (!rec?.encRefresh) continue;
-        try {
-          const refreshTok = await decryptSecret(rec.encRefresh, env);
-          if (!refreshTok) continue;
-          const tokData = await refreshAccessToken(prov, refreshTok, env);
-          if (tokData.access_token) {
+        const inboxes = [];
+        for (const prov of ["microsoft", "google"]) {
+          const key = `oauth:${prov}:${code}`;
+          const rec = await env.SWINGMATE_KV.get(key, "json");
+          if (!rec) continue;
+          try {
+            const refreshTok = await decryptSecret(rec.encRefresh, env);
+            if (!refreshTok) throw new Error("Inbox credentials could not be read");
+            const tokData = await refreshAccessToken(prov, refreshTok, env);
+            if (tokData.error === "invalid_grant") {
+              inboxes.push({ provider: prov, status: "reconnect" });
+              continue;
+            }
+            if (!tokData.access_token) throw new Error("Inbox access could not be refreshed");
             if (tokData.refresh_token && tokData.refresh_token !== refreshTok) {
               rec.encRefresh = await encryptSecret(tokData.refresh_token, env);
               await env.SWINGMATE_KV.put(key, JSON.stringify(rec), { expirationTtl: 60 * 60 * 24 * 365 });
             }
-            await syncProviderForUser(prov, code, tokData.access_token, env);
+            await syncProviderForUser(prov, code, tokData.access_token, env, url.searchParams.get("scan") === "1");
+            inboxes.push({ provider: prov, status: "checked" });
+          } catch (err) {
+            inboxes.push({ provider: prov, status: "failed" });
+            console.error(JSON.stringify({ event: "live_sync_error", provider: prov, error: String(err) }));
           }
-        } catch (err) {
-          console.error(JSON.stringify({ event: "live_sync_error", prov, code, error: String(err) }));
         }
-      }
-      const flights = (await env.SWINGMATE_KV.get(`flights:${code}`, "json")) || [];
-      return json({ flights });
+        const flights = (await env.SWINGMATE_KV.get(`flights:${code}`, "json")) || [];
+        return json({ flights, inboxes });
       }
       if (request.method === "DELETE") {
         await env.SWINGMATE_KV.delete(`flights:${code}`);

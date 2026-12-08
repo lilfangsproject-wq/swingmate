@@ -598,6 +598,7 @@
     .flight-list { display: grid; gap: 0.65rem; }
     .flight-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .flight-actions .btn { flex: 1 1 auto; }
+    [data-flight-sync-status]:empty { display: none; }
     .flight-card .secondary-options { padding-block: 0; }
     .flight-card .secondary-options > summary { color: var(--muted); font-size: 0.85rem; }
     #shift-edit-hours[hidden] { display: none; }
@@ -3343,6 +3344,7 @@
           (!local ? '<section class="tile span-12" aria-labelledby="calendar-flights-heading">' +
             '<div class="tile-head"><h2 id="calendar-flights-heading">Booked flights · ' + esc(mName) + '</h2>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="sync-roster-flights">Check for new flights</button></div>' +
+            '<p class="sub-txt" data-flight-sync-status role="status"></p>' +
             ([...bookedMonths].some(function (booked) { return booked !== month; }) ?
               '<div class="field"><label for="booked-flight-month">Jump to a month with flights</label><select id="booked-flight-month">' +
                 '<option value="">Choose a month</option>' +
@@ -3438,16 +3440,11 @@
         }).forEach(function (flight) {
           (nextUpcomingFlight([flight], now) ? upcoming : past).push(flight);
         });
-        var host = window.location.hostname || "";
-        var defaultDomain = (host && host.indexOf("github.io") === -1 && host.indexOf("pages.dev") === -1 && host.indexOf("workers.dev") === -1)
-          ? (host.replace(/^(swingmate|fifo|app)\./i, ""))
-          : (state.emailDomain || "8368872.xyz");
-        var fwdAddr = "flights+" + state.syncCode + "@" + defaultDomain;
         var connected = authStatus.google || authStatus.microsoft;
         var autoSync = '<details class="tile span-12 roster-settings" id="flight-import-settings"' +
           (document.getElementById("flight-import-settings")?.open ? ' open' : '') + '><summary>Import flights from email' +
           (connected ? ' · connected' : '') + '</summary><div class="roster-settings-body">' +
-            '<p class="sub-txt">Connect Gmail or Outlook to import supported bookings, or forward a booking yourself.</p>' +
+            '<p class="sub-txt">Connect Gmail or Outlook to import supported bookings.</p>' +
               '<div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">' +
                 (authStatus.google
                   ? '<span class="badge rr">Gmail connected</span><button type="button" class="btn btn-secondary btn-sm" data-disconnect-auth="google">Disconnect Gmail</button>'
@@ -3457,8 +3454,6 @@
                   : '<a class="btn btn-secondary" href="./api/auth/microsoft?code=' + encodeURIComponent(state.syncCode) + '">Connect Outlook</a>') +
               '</div>' +
               '<div class="flight-actions">' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button>' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="save-vcard-btn" data-addr="' + esc(fwdAddr) + '">Save forwarding contact</button>' +
                 '<button type="button" class="btn btn-ghost" id="qa-shortcut">iPhone Shortcut</button>' +
               '</div><p class="sub-txt">SwingMate is independent and not affiliated with any airline.</p>' +
             '</div></details>';
@@ -3466,6 +3461,8 @@
         return (
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Upcoming flights</h2><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">Add a flight</button></div>' +
+            '<div class="flight-actions"><button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button></div>' +
+            '<p class="sub-txt" data-flight-sync-status role="status"></p>' +
             (upcoming.length === 0 ? '<p class="sub-txt">No upcoming flights. Add a screenshot, booking file, or enter the details yourself.</p>' :
               '<div class="flight-list">' + upcoming.map(function (f) { return renderFlightCard(f, { showRemove: true }); }).join("") + '</div>') +
           '</div>' +
@@ -4385,22 +4382,6 @@
           return;
         }
 
-        if (e.target.id === "save-vcard-btn") {
-          var vAddr = e.target.getAttribute("data-addr") || ("flights+" + state.syncCode + "@8368872.xyz");
-          var vcf = [
-            "BEGIN:VCARD",
-            "VERSION:3.0",
-            "FN:SwingMate Flights",
-            "N:Flights;SwingMate;;;",
-            "EMAIL;TYPE=INTERNET:" + vAddr,
-            "NOTE:Forward Qantas, Virgin, or charter flight emails here to add them to SwingMate.",
-            "END:VCARD"
-          ].join("\r\n");
-          downloadFile(vcf, "SwingMate-Flights.vcf", "text/vcard;charset=utf-8");
-          toast("Contact card saved — open it to add SwingMate to Contacts");
-          return;
-        }
-
         var dAuth = e.target.closest("[data-disconnect-auth]");
         if (dAuth) {
           var prov = dAuth.getAttribute("data-disconnect-auth");
@@ -4523,16 +4504,44 @@
 
         if (e.target.id === "sync-flights-btn" || e.target.id === "sync-roster-flights") {
           var btn = e.target;
+          var syncButtonId = btn.id;
+          var syncCode = state.syncCode;
           btn.disabled = true;
           btn.textContent = "Checking…";
+          document.querySelector("[data-flight-sync-status]").textContent = "Checking for new flights…";
           refreshDeviceFlights(true)
-            .then(function (added) {
-              if (added == null) toast("Could not check right now — try again with signal");
-              else if (added > 0) toast("Added " + added + (added === 1 ? " flight to your roster" : " flights to your roster"));
-              else toast("No additional flights found");
+            .then(function (result) {
+              if (state.syncCode !== syncCode) return;
+              var reconnect = result?.inboxes?.filter(function (item) { return item.status === "reconnect"; }) || [];
+              var failed = result?.inboxes?.some(function (item) { return item.status === "failed"; });
+              var message = result?.added ? "Added " + result.added + (result.added === 1 ? " flight to your roster." : " flights to your roster.") : "";
+              if (!result) message = "Couldn’t check for flights. Try again when you’re online.";
+              else if (reconnect.length) {
+                message += " Your inbox needs to be reconnected.";
+                var settings = document.getElementById("flight-import-settings");
+                if (settings) settings.open = true;
+              } else if (failed) message += " Couldn’t check every connected inbox. Try again shortly.";
+              else if (result.inboxes?.length === 0) {
+                message += " No inbox connected. Connect Gmail or Outlook under Import flights from email.";
+                var settings = document.getElementById("flight-import-settings");
+                if (settings) settings.open = true;
+              }
+              else if (!message) message = "Inbox checked. No additional flights found.";
+              var status = document.querySelector("[data-flight-sync-status]");
+              if (status) {
+                status.textContent = message.trim();
+                reconnect.forEach(function (item) {
+                  if (item.provider !== "google" && item.provider !== "microsoft") return;
+                  var link = document.createElement("a");
+                  link.href = "./api/auth/" + item.provider + "?code=" + encodeURIComponent(syncCode);
+                  link.textContent = item.provider === "google" ? "Reconnect Gmail" : "Reconnect Outlook";
+                  status.append(" ", link);
+                });
+              }
             })
             .finally(function () {
-              if (btn) { btn.disabled = false; btn.textContent = "Check for new flights"; }
+              var current = document.getElementById(syncButtonId);
+              if (current) { current.disabled = false; current.textContent = "Check for new flights"; }
             });
           return;
         }
@@ -5021,7 +5030,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=42", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=43", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
@@ -5079,18 +5088,23 @@
         var code = state.syncCode;
         var profileId = accountProfile?.id;
         if (!navigator.onLine || !code) return Promise.resolve(null);
-        if (flightCheck?.code === code && flightCheck.profileId === profileId) return flightCheck.promise;
+        if (flightCheck?.code === code && flightCheck.profileId === profileId) {
+          if (force === true && !flightCheck.manual) return flightCheck.promise.then(function () {
+            return state.syncCode === code && accountProfile?.id === profileId ? refreshDeviceFlights(true) : null;
+          });
+          return flightCheck.promise;
+        }
         if (force !== true && lastFlightCheck.code === code && Date.now() - lastFlightCheck.time < 300000) return Promise.resolve(null);
-        var check = { code: code, profileId: profileId };
+        var check = { code: code, profileId: profileId, manual: force === true };
         flightCheck = check;
-        check.promise = fetch("./api/flights/" + encodeURIComponent(code), { cache: "no-store" })
+        check.promise = fetch("./api/flights/" + encodeURIComponent(code) + (check.manual ? "?scan=1" : ""), { cache: "no-store" })
           .then(function (response) { return response.ok ? response.json() : null; })
           .then(function (data) {
             if (state.syncCode !== code || accountProfile?.id !== profileId || !Array.isArray(data?.flights)) return null;
             lastFlightCheck = { code: code, time: Date.now() };
             var added = mergeImportedFlights(data.flights);
             if (added.length) { save(); render(); tryOpenPendingGrab(); }
-            return added.length;
+            return { added: added.length, inboxes: data.inboxes };
           }).catch(function () { return null; }).finally(function () {
             if (flightCheck === check) flightCheck = null;
           });
