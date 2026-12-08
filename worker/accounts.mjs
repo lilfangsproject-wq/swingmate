@@ -116,10 +116,10 @@ export async function handleAccount(request, url, env) {
   if (!ready(env)) return json({ available: false }, 503);
   if (isAccountCallback(url) && method === "GET") return googleCallback(request, url, env);
   if (url.pathname === "/api/account/google" && method === "GET") return googleStart(url, env);
-
   const logout = url.pathname === "/api/account/logout" && method === "POST";
   const stateRoute = url.pathname === "/api/account/state" && (method === "GET" || method === "PUT");
-  if (!logout && !stateRoute) return json({ error: "Not found" }, 404);
+  const deleteRoute = url.pathname === "/api/account" && method === "DELETE";
+  if (!logout && !stateRoute && !deleteRoute) return json({ error: "Not found" }, 404);
   if (method !== "GET" && request.headers.get("Origin") !== url.origin) return json({ error: "Origin not allowed" }, 403);
 
   const session = /^([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(readCookie(request, SESSION_COOKIE));
@@ -134,6 +134,23 @@ export async function handleAccount(request, url, env) {
 
   const headers = { Authorization: await hash(session[2]) };
   const stub = accountStub(env, session[1]);
+  if (deleteRoute) {
+    // Verified session required. Wipes the account Durable Object, then the device-code KV data sent by the client.
+    const wiped = await stub.fetch("https://account/delete", { method: "POST", headers });
+    if (!wiped.ok) return wiped;
+    let syncCode = "";
+    try {
+      const text = await request.text();
+      if (text.length <= 1024) syncCode = String(JSON.parse(text)?.syncCode || "").toLowerCase();
+    } catch {}
+    if (env.SWINGMATE_KV && /^[a-z0-9-]{6,64}$/.test(syncCode)) {
+      await Promise.all(["state", "flights", "push", "oauth:google", "oauth:microsoft"].map(prefix =>
+        env.SWINGMATE_KV.delete(`${prefix}:${syncCode}`)));
+    }
+    const response = json({ ok: true });
+    response.headers.set("Set-Cookie", cookie(SESSION_COOKIE, "", 0));
+    return response;
+  }
   if (logout) {
     await stub.fetch("https://account/session", { method: "DELETE", headers });
     const response = json({ ok: true });
@@ -194,6 +211,12 @@ export class AccountSync {
     }
     if (pathname === "/session" && request.method === "DELETE") {
       await this.storage.delete(sessionKey);
+      return json({ ok: true });
+    }
+    if (pathname === "/delete" && request.method === "POST") {
+      const expiresAt = await this.storage.get(sessionKey);
+      if (!expiresAt || expiresAt <= Date.now()) return json({ available: true, signedIn: false }, 401);
+      await this.storage.deleteAll();
       return json({ ok: true });
     }
     if (pathname !== "/state") return json({ error: "Not found" }, 404);

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" fill="#0B0F19"/>
+  <!-- Left teal half (work days) -->
+  <rect x="0" y="0" width="96" height="192" fill="#006D7A"/>
+  <!-- Right amber half (days off) -->
+  <rect x="96" y="0" width="96" height="192" fill="#FFB90E"/>
+  <!-- Central sun/moon indicator -->
+  <circle cx="96" cy="96" r="20" fill="none" stroke="#E6E9EF" stroke-width="2"/>
+  <!-- Sun rays (amber) -->
+  <g fill="#FFB90E">
+    <path d="M120 96 L144 96 M120 96 L128 72 M120 96 L128 120"/>
+  </g>
+  <!-- Moon crescent (teal) -->
+  <g fill="#006D7A" transform="rotate(180 96 96)">
+    <path d="M96 72 A24 24 0 0 1 72 96 L96 120 Z" />
+  </g>
+</svg>
