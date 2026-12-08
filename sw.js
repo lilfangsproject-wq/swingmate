@@ -1,5 +1,5 @@
-const CACHE = "swingmate-v29";
-const ASSETS = ["./", "./index.html", "./manifest.json?v=6", "./icon-192.png?v=6", "./icon-512.png?v=6", "./apple-touch-icon.png?v=6", "./iphone-sharing.html", "./payslip.mjs"];
+const CACHE = "swingmate-v30";
+const ASSETS = ["./", "./index.html", "./manifest.json?v=7", "./icon-192.png?v=7", "./icon-512.png?v=7", "./apple-touch-icon.png?v=7", "./iphone-sharing.html", "./payslip.mjs"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -35,8 +35,8 @@ self.addEventListener("push", e => {
   e.waitUntil(
     self.registration.showNotification(data.title || "SwingMate", {
       body: data.body || "",
-      icon: "./icon-192.png?v=6",
-      badge: "./icon-192.png?v=6",
+      icon: "./icon-192.png?v=7",
+      badge: "./icon-192.png?v=7",
       data: { url: data.url || "/" }
     })
   );

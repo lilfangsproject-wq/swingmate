@@ -34,8 +34,10 @@ export function extractPayFigures(text) {
 }
 
 export async function readPayslip(file) {
-  if (file.size > 8 * 1024 * 1024) throw new Error("Choose a PDF or text file under 8 MB.");
+  if (file.size > 8 * 1024 * 1024) throw new Error("Choose a PDF, text, or image file under 8 MB.");
   if (/\.txt$/i.test(file.name) || file.type === "text/plain") return extractPayFigures(await file.text());
+  const isImage = /\.(png|jpe?g)$/i.test(file.name) || file.type?.startsWith("image/");
+  if (isImage) throw new Error("Choose a PDF, text, or image payslip. Images require manual rate entry — no automatic extraction.");
   if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") throw new Error("Choose a PDF or text payslip.");
 
   const pdfjs = await import("./vendor/pdfjs/pdf.min.mjs");
