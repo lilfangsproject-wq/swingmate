@@ -3553,6 +3553,16 @@
         );
       }
 
+      function basePayComparison(hours, rate, gross) {
+        var expected = Math.round(hours * rate * 100);
+        var delta = Math.round(gross * 100) - expected;
+        var money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
+        var rateLabel = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 4 }).format(rate);
+        return Number(hours.toFixed(4)) + " paid hours × " + rateLabel + " = " + money.format(expected / 100) + " base pay. " +
+          (delta === 0 ? "Your payslip gross matches." : "Your payslip gross is " + money.format(Math.abs(delta) / 100) +
+          (delta > 0 ? " higher" : " lower") + ". Check the hours, overtime and allowances on your payslip.");
+      }
+
       function viewMoney() {
         var pay = calcPay();
         var pct = state.pay.savingsTarget > 0 ? Math.min(100, Math.round((state.pay.amountSaved / state.pay.savingsTarget) * 100)) : 0;
@@ -3624,12 +3634,10 @@
                 '<div class="big-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div>' +
                 '<p class="sub-txt" id="pay-save-status" role="status"></p>' +
               '</div>' +
-              '<section class="pay-import"><div><h2>Add a payslip</h2><p class="sub-txt">Your payslip stays on this device. Review the estimate before saving.</p></div>' +
+              '<section class="pay-import"><div><h2>Set up pay from a payslip</h2><p class="sub-txt">Choose a photo, PDF or text file. SwingMate reads it on this device and shows what it found.</p></div>' +
               '<div class="payslip-actions">' +
-                '<button type="button" class="btn btn-primary" data-payslip-picker="pay-photo">Scan photo</button>' +
-                '<button type="button" class="btn btn-secondary" data-payslip-picker="pay-slip">Choose PDF or text</button>' +
-                '<input id="pay-photo" type="file" accept="image/*,.heic,.heif" hidden>' +
-                '<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain" hidden></div>' +
+                '<button type="button" class="btn btn-primary" data-payslip-picker="pay-slip">Upload payslip</button>' +
+                '<input id="pay-slip" type="file" accept="image/*,.heic,.heif,.pdf,application/pdf,.txt,text/plain" hidden></div>' +
               '<p class="sub-txt" id="payslip-status" role="status"></p></section>' +
               '<details id="pay-breakdown" class="secondary-options"><summary>Pay breakdown</summary>' +
                 '<div class="grid-3 pay-breakdown-figures">' +
@@ -3929,6 +3937,12 @@
         var shifts = 0, nights = 0;
         var flights = rosterFlightDates();
         for (var date = period.from; date <= period.to; date = addDays(date, 1)) {
+          if (isResidential()) {
+            var shift = localShift(date);
+            if (shift) shifts++;
+            if (shift?.night) nights++;
+            continue;
+          }
           var info = dayInfo(date, flights);
           if (info.onSite) shifts++;
           if (info.shiftType === "night") nights++;
@@ -4012,14 +4026,20 @@
           if (!input.isConnected || state.tab !== "Money" || modalRoot.classList.contains("open")) return;
           var figures = result.figures;
           var dollars = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
+          var paidHours = result.totals.regular ? result.totals.regular.hours + (result.totals.overtime?.hours || 0) : 0;
+          var autoCheck = paidHours && figures.hourlyRate && figures.gross ?
+            '<section class="row-item" style="display:grid;"><h3>Base pay check</h3><p>' +
+              esc(basePayComparison(paidHours, figures.hourlyRate, figures.gross)) +
+              '</p><p class="sub-txt">Based on the regular and overtime hours read from this slip, at the base rate only. Night-loading hours aren’t counted twice.</p></section>' : '';
           var forms = Object.keys(PAYSLIP_RATES).filter(function (key) { return figures[key]; }).map(function (key) {
             return '<form class="field" data-payslip-rate="' + key + '">' +
               '<div class="field row-item" style="align-items:stretch;"><h3 class="tile-kicker">Expected pay after this update</h3>' +
                 '<strong class="slip-forecast" role="status"></strong></div>' +
+              '<details class="secondary-options"><summary>Review or adjust settings</summary>' +
               '<label for="slip-' + key + '">' + PAYSLIP_RATES[key].label + '</label>' +
               '<input id="slip-' + key + '" name="amount" type="number" min="0.01" max="10000000" step="any" inputmode="decimal" value="' + figures[key] + '" required>' +
               (key === "hourlyRate" ? payslipSettingsFields(result) : '') +
-              '<p class="sub-txt slip-save-error" role="status"></p>' +
+              '</details><p class="sub-txt slip-save-error" role="status"></p>' +
               '<button type="submit" class="btn btn-primary btn-sm">Save pay settings</button></form>';
           }).join("");
           openModal(
@@ -4027,11 +4047,13 @@
             (result.period ? '<p class="sub-txt">Pay period: ' + fmtDate(result.period.from) + ' to ' + fmtDate(result.period.to) + '</p>' : '') +
             (figures.gross ? '<p class="sub-txt">Gross pay on slip: ' + dollars.format(figures.gross) + '</p>' : '') +
             (figures.net ? '<p class="sub-txt">Take-home pay on slip: ' + dollars.format(figures.net) + '</p>' : '') +
-            (forms ? '<p class="sub-txt">Review the autofilled settings and forecast. Blank fields keep their current settings.</p>' + forms :
+            autoCheck +
+            (forms ? '<p class="sub-txt">Your estimate is ready to review. Save to apply it. Anything the scanner couldn’t read keeps its current setting.</p>' + forms :
               '<p class="sub-txt">' + (result.hasText ? "I found text, but couldn’t identify a pay rate. Try a close-up of the earnings table, or enter your rate manually." :
                 "I couldn’t read any text. Try a sharp screenshot or a straight, well-lit photo.") + '</p>' +
               '<button type="button" class="btn btn-secondary" data-manual-pay>Enter rate manually</button>') +
-            (figures.gross || result.period ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + (figures.gross || "") +
+            (!autoCheck && (figures.gross || result.period) ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + (figures.gross || "") +
+              '" data-slip-hours="' + (paidHours || "") + '" data-slip-rate="' + (figures.hourlyRate || "") +
               '" data-period-from="' + (result.period?.from || "") + '" data-period-to="' + (result.period?.to || "") +
               '">' + (result.period ? "Use payslip in Pay check" : "Use gross in Pay check") + '</button>' : '')
           );
@@ -4089,6 +4111,8 @@
             closeModal();
             grossInput.closest("details").open = true;
             if (slipGross.dataset.checkSlipGross) grossInput.value = slipGross.dataset.checkSlipGross;
+            if (slipGross.dataset.slipHours) document.getElementById("pay-check-hours").value = slipGross.dataset.slipHours;
+            if (slipGross.dataset.slipRate) document.getElementById("pay-check-rate").value = slipGross.dataset.slipRate;
             if (slipGross.dataset.periodFrom) {
               document.getElementById("pay-period-start").value = slipGross.dataset.periodFrom;
               document.getElementById("pay-period-end").value = slipGross.dataset.periodTo;
@@ -4706,7 +4730,7 @@
           save(); render();
           return;
         }
-        if ((e.target.id === "pay-slip" || e.target.id === "pay-photo") && e.target.files[0]) {
+        if (e.target.id === "pay-slip" && e.target.files[0]) {
           reviewPayslip(e.target, e.target.files[0]);
           return;
         }
@@ -4819,12 +4843,7 @@
             if (!entries.length) { output.textContent = "No shifts recorded for these dates. Enter total paid hours or record your shifts."; return; }
             totalHours = entries.reduce(function (total, entry) { return total + Number(entry[1]); }, 0);
           }
-          var expected = Math.round(totalHours * form.elements.rate.valueAsNumber * 100);
-          var gross = Math.round(form.elements.gross.valueAsNumber * 100);
-          var amount = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
-          var delta = gross - expected;
-          output.textContent = Number(totalHours.toFixed(2)) + " paid hours × " + amount.format(form.elements.rate.valueAsNumber) + " = " + amount.format(expected / 100) + " base pay. " +
-            (delta === 0 ? "Your payslip gross matches." : "Your payslip gross is " + amount.format(Math.abs(delta) / 100) + (delta > 0 ? " higher" : " lower") + ". Check the hours, overtime and allowances on your payslip.");
+          output.textContent = basePayComparison(totalHours, form.elements.rate.valueAsNumber, form.elements.gross.valueAsNumber);
           return;
         }
         var rateKey = e.target.dataset.payslipRate;
@@ -5095,7 +5114,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=44", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=45", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
