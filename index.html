@@ -3151,6 +3151,102 @@
           else wxTip = "Clear swing window — " + wxData.days[0].max + "°C / " + wxData.days[0].min + "°C today";
         }
 
+        window.toggleOvertimeToday = function () {
+          state.roster.overtimeToday = !state.roster.overtimeToday;
+          save(); render();
+          document.getElementById('m-overtime-today').textContent = state.roster.overtimeToday ? "Overtime recorded today" : "—";
+          document.querySelector('[data-overtime-today]').textContent = state.roster.overtimeToday ? "Clear" : "Mark overtime today";
+          '<div class="tile span-3">' +
+            '<h3 class="tile-kicker">Smoko</h3>' +
+            '<div class="stat-num" id="m-smoko-remaining">—</div>' +
+            '<button type="button" class="btn btn-ghost" style="padding:0;width:100%" data-smoko-reminder onclick="toggleSmokoReminder()">' + (state.ui.smokoReminder ? "On" : "Smoko reminder") + '</button>' +
+          '</div>' +        };
+        window.toggleSmokoReminder = function () {
+          state.ui.smokoReminder = !state.ui.smokoReminder;
+          save(); render();
+          document.querySelector('[data-smoko-reminder]').textContent = state.ui.smokoReminder ? "On" : "Smoko reminder";
+        };
+
+
+        window.updateSmoko = function () {
+          var now = new Date();
+          var shiftHours = state.roster.shiftHours || {};
+          var dayStart = shiftHours.dayStart || "07:00";
+          var dayEnd = shiftHours.dayEnd || "15:00";
+          var smokoTime = shiftHours.smoko || "10:00";
+
+          var hour = now.getHours();
+          var minute = now.getMinutes();
+          var smokoH = parseInt(smokoTime.split(':')[0]);
+          var smokoM = parseInt(smokoTime.split(':')[1]);
+
+          var remaining = '—';
+          if ((hour < smokoH) || (hour === smokoH && minute < smokoM)) {
+            var smokoMins = (smokoH * 60 + smokoM) - (hour * 60 + minute);
+            var rh = Math.floor(smokoMins / 60);
+            var rm = smokoMins % 60;
+            remaining = rh + (rh > 0 ? 'h' : '') + (rm > 0 ? (rh > 0 ? ' ' : '') + rm + 'm' : '');
+          } else {
+            var nextSmokoMins = (24 * 60) - (hour * 60 + minute) + (smokoH * 60 + smokoM);
+            var rh = Math.floor(nextSmokoMins / 60);
+            var rm = nextSmokoMins % 60;
+            remaining = rh + (rh > 0 ? 'h' : '') + (rm > 0 ? (rh > 0 ? ' ' : '') + rm + 'm' : '');
+          }
+
+          document.getElementById('m-smoko-remaining').textContent = remaining;
+        };
+
+        window.updateShiftRemaining = function () {
+          var now = new Date();
+          var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          var shiftHours = state.roster.shiftHours || {};
+          var dayStart = dayStart || "07:00";
+          var dayEnd = dayEnd || "15:00";
+          var nightStart = nightStart || "19:00";
+          var nightEnd = nightEnd || "07:00";
+
+          // Determine if we're in day or night shift
+          var nowStr = now.toLocaleTimeString('en-AU', {hour:'2-digit',minute:'2-digit'});
+          var hour = now.getHours();
+          var minute = now.getMinutes();
+
+          // Simple: if now is between dayStart and dayEnd, it's day shift
+          // Otherwise night shift
+          var dayStartH = parseInt(dayStart.split(':')[0]);
+          var dayEndH = parseInt(dayEnd.split(':')[0]);
+          var nightStartH = parseInt(nightStart.split(':')[0]);
+          var nightEndH = parseInt(nightEnd.split(':')[0]);
+
+          var remaining = '—';
+          if (hour >= dayStartH && hour < dayEndH) {
+            // Day shift - calculate remaining
+            var endH = dayEndH, endM = parseInt(dayEnd.split(':')[1]);
+            if (hour === dayEndH && minute >= endM) {
+              remaining = '0m';
+            } else {
+              var remainingM = (endH * 60 + endM) - (hour * 60 + minute);
+              var rh = Math.floor(remainingM / 60);
+              var rm = remainingM % 60;
+              remaining = rh + (rh > 0 ? 'h' : '') + (rm > 0 ? (rh > 0 ? ' ' : '') + rm + 'm' : '');
+            }
+          } else if ((hour >= nightStartH || hour < nightEndH) && (nightEndH < dayStartH || hour >= nightStartH)) {
+            // Night shift
+            var endH = nightEndH === 0 ? 24 : nightEndH;
+            var endM = parseInt(nightEnd.split(':')[1]);
+            if (hour >= endH || (hour === endH - 1 && minute >= endM)) {
+              remaining = '0m';
+            } else {
+              // Night shift ends possibly next day
+              var remainingM = (endH * 60 + endM + 24*60) - (hour * 60 + minute);
+              var rh = Math.floor(remainingM / 60);
+              var rm = remainingM % 60;
+              remaining = rh + (rh > 0 ? 'h' : '') + (rm > 0 ? (rh > 0 ? ' ' : '') + rm + 'm' : '');
+            }
+          }
+
+          document.getElementById('m-shift-remaining').textContent = remaining;
+        };
+
         return viewSetupGuide() + (
           (!state.setupDone ? (
             '<div class="tile hero span-12">' +
@@ -3205,6 +3301,19 @@
                 '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "View pay" : "Set pay rate") + '</button>')) +
           '</div>' +
 
+          '<div class="tile span-3">' +
+            '<h3 class="tile-kicker">Overtime</h3>' +
+            '<div class="stat-num" id="m-overtime-today">' + (state.roster.overtimeToday ? "Overtime recorded today" : "—") + '</div>' +
+            '<button type="button" class="btn btn-ghost" style="padding:0;width:100%" data-overtime-today onclick="toggleOvertimeToday()">' + (state.roster.overtimeToday ? "Clear" : "Mark overtime today") + '</button>' +
+          '<div class="tile span-3">' +
+            '<h3 class="tile-kicker">Smoko</h3>' +
+            '<div class="stat-num" id="m-smoko-remaining">—</div>' +
+            '<button type="button" class="btn btn-ghost" style="padding:0;width:100%" data-smoko-reminder onclick="toggleSmokoReminder()">' + (state.ui.smokoReminder ? "On" : "Smoko reminder") + '</button>' +
+          '</div>' +          '</div>' +
+          '<div class="tile span-3">' +
+            '<h3 class="tile-kicker">Shift hrs remaining</h3>' +
+            '<div class="stat-num" id="m-shift-remaining">—</div>' +
+          '</div>' +
           '<div class="tile span-3">' +
             '<h3 class="tile-kicker">Packing list</h3>' +
             '<div class="stat-num">' + (state.checklist.length ? doneC + ' / ' + state.checklist.length : '—') + '</div>' +
@@ -3850,6 +3959,7 @@
           return;
         }
         if (state.tab === "Today") root.innerHTML = viewToday();
+          updateSmoko();
         else if (state.tab === "Roster") root.innerHTML = viewRoster();
         else if (state.tab === "Flights") root.innerHTML = viewFlights();
         else if (state.tab === "Money") {
@@ -5197,6 +5307,9 @@
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
+
+          // Initial shift remaining update
+          if (state.tab === "Today") updateShiftRemaining();
         });
         if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
           navigator.serviceWorker.addEventListener("message", function (ev) {
