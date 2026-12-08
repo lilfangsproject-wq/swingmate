@@ -136,6 +136,26 @@ export function buildSyncICS(stateDoc, extraFlights = [], origin = "https://fifo
   const mod = ((diffDays % cyc) + cyc) % cyc;
   const cycle0Start = addDaysUTC(todayPerth, -mod);
 
+  if (roster.workMode === "residential") {
+    const hours = roster.shiftHours || {};
+    const stamp = new Date(stateDoc.updatedAt || Date.now()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    for (let day = 0; day < 90; day++) {
+      const date = addDaysUTC(todayPerth, day);
+      let offset = (mod + day) % cyc;
+      const block = blocks.find(b => { if (offset < b.days) return true; offset -= b.days; return false; });
+      const edit = roster.shiftEdits?.[date];
+      const type = edit?.type || block?.type;
+      if (type !== "day" && type !== "night") continue;
+      const night = type === "night";
+      const start = edit?.start || (night ? hours.nightStart || "19:00" : hours.dayStart || "07:00");
+      const end = edit?.end || (night ? hours.nightEnd || "07:00" : hours.dayEnd || "15:00");
+      lines.push("BEGIN:VEVENT", `UID:local-${date}@swingmate`, `DTSTAMP:${stamp}`,
+        `DTSTART:${formatICSLdt(date, start)}`, `DTEND:${formatICSLdt(end <= start ? addDaysUTC(date, 1) : date, end)}`,
+        `SUMMARY:${night ? "Night shift" : "Work shift"}`, "END:VEVENT");
+    }
+    return [...lines, "END:VCALENDAR", ""].join("\r\n");
+  }
+
   for (let c = 0; c < 12; c++) {
     let cursor = addDaysUTC(cycle0Start, c * cyc);
     for (let bi = 0; bi < blocks.length; bi++) {
@@ -774,7 +794,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("google", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=46&tab=Flights&connected=google`, 302);
+      return Response.redirect(`${url.origin}/?v=47&tab=Flights&connected=google`, 302);
     }
 
     // OAuth: Start Microsoft / Outlook
@@ -839,7 +859,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("microsoft", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=46&tab=Flights&connected=microsoft`, 302);
+      return Response.redirect(`${url.origin}/?v=47&tab=Flights&connected=microsoft`, 302);
     }
 
     // OAuth status: GET /api/auth/status/:syncCode
@@ -935,6 +955,40 @@ export default {
       const flights = readScreenshotFlights(aiText);
       if (!flights.length) return json({ error: "Could not read a dated flight from that screenshot" }, 422);
       return json({ flights, flight: flights[0] });
+    }
+
+    // Calendar apps receive a read-only capability, never the device backup code.
+    if (url.pathname === "/api/calendar-link" && request.method === "POST") {
+      if (request.headers.get("Origin") !== url.origin) return json({error: "Origin not allowed"}, 403);
+      let source;
+      if (url.searchParams.has("account")) {
+        const profile = await handleAccount(new Request(url.origin + "/api/account/state", {headers: request.headers}), new URL("/api/account/state", url), env);
+        if (!profile.ok) return profile;
+        source = "account:" + (await profile.json()).id;
+      } else {
+        const code = url.searchParams.get("device") || "";
+        if (!/^[a-z0-9-]{6,64}$/.test(code)) return json({error: "Invalid device"}, 400);
+        source = "device:" + code;
+      }
+      const {iv, ct} = await encryptSecret("calendar:" + source, env);
+      return json({path: `/api/calendar/${iv}.${ct}.ics`});
+    }
+    const feed = url.pathname.match(/^\/api\/calendar\/([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{30,160})\.ics$/);
+    if (feed && request.method === "GET") {
+      let source;
+      try { source = await decryptSecret({iv: feed[1], ct: feed[2]}, env); } catch { return json({error: "Unknown calendar"}, 404); }
+      const owner = /^calendar:(device|account):([a-z0-9-]{6,64})$/.exec(source);
+      if (!owner) return json({error: "Unknown calendar"}, 404);
+      let doc, flights = [];
+      if (owner[1] === "account") {
+        const stub = env.ACCOUNT_SYNC.get(env.ACCOUNT_SYNC.idFromName(owner[2]));
+        doc = await (await stub.fetch("https://account/calendar")).json();
+      } else {
+        doc = await env.SWINGMATE_KV.get(`state:${owner[2]}`, "json");
+        if (doc?.state?.roster?.workMode !== "residential") flights = await env.SWINGMATE_KV.get(`flights:${owner[2]}`, "json");
+      }
+      if (!doc?.state?.roster) return json({error: "Calendar unavailable"}, 404);
+      return new Response(buildSyncICS(doc, flights, url.origin), {headers: {"Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store"}});
     }
 
     // Live Calendar Subscription: GET /api/ics/:syncCode(.ics)
