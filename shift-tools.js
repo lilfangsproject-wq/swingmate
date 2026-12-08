@@ -159,19 +159,20 @@ globalThis.ShiftTools = (() => {
         `<label class="field">${kind === "day" ? "Day" : "Night"} ${field.toLowerCase()}
          <input type="time" name="${kind}${field}"></label>`).join("")}</div></fieldset>`;
     panel.innerHTML = `<h2>Shift tools</h2><strong data-clock></strong><p data-break></p>
-      <details data-settings><summary>Shift and smoko times</summary>
+      <button type="button" class="btn btn-secondary btn-sm" data-edit-shift aria-expanded="false" aria-controls="shift-tools-editor">Edit shift tools</button>
+      <div id="shift-tools-editor" hidden><section data-settings><h3 tabindex="-1">Shift and smoko times</h3>
         <form data-hours class="action-stack">${timeRow("day")}${timeRow("night")}
         <label class="field">Site time zone<input name="timeZone" placeholder="e.g. Australia/Perth"></label>
         <p class="sub-txt">Leave the zone blank to use your device time. A finish before the start is the next day.</p>
-        <button class="btn btn-primary">Save shift times</button></form></details>
-      <details data-alarms><summary>Smoko reminders</summary>
+        <button class="btn btn-primary">Save shift times</button></form></section>
+      <section data-alarms><h3>Smoko reminders</h3>
         <label class="field">Choose a shift<select data-shifts></select></label>
         <p class="sub-txt" data-guidance></p><p data-current></p>
         <button type="button" class="btn btn-secondary" data-push>Set device reminder</button>
         <button type="button" class="btn btn-secondary" data-cancel>Cancel device reminder</button>
         <button type="button" class="btn btn-secondary" data-ics>Download calendar alarm</button>
-        <p class="sub-txt">Import the .ics file into a calendar with alerts enabled. Once imported, the calendar handles the alarm even when SwingMate is closed.</p></details>
-      <details data-ot><summary>Extra overtime</summary>
+        <p class="sub-txt">Import the .ics file into a calendar with alerts enabled. Once imported, the calendar handles the alarm even when SwingMate is closed.</p></section>
+      <section data-ot><h3 tabindex="-1">Extra overtime</h3>
         <p class="sub-txt">Mark this shift now and enter the extra hours later. Only confirmed entries add to pay. Exclude overtime already in your regular forecast.</p>
         <button type="button" class="btn btn-secondary" data-mark>Mark overtime now</button>
         <label class="field">Saved overtime entries<select data-entries></select></label>
@@ -182,11 +183,18 @@ globalThis.ShiftTools = (() => {
         <label class="field">Overtime multiplier<input name="multiplier" type="number" min="1" step="any" required></label>
         <p class="sub-txt" data-rate-hint></p><p data-entry></p>
         <button class="btn btn-primary">Confirm hours and pay</button>
-        <button type="button" class="btn btn-secondary" data-remove>Remove dated entry</button></form></details>
+        <button type="button" class="btn btn-secondary" data-remove>Remove dated entry</button></form></section></div>
       <p role="status" data-status></p>`;
     const hero = root.querySelector(".today-countdown")?.closest(".tile");
     if (hero) hero.before(panel); else root.append(panel);
     const find = key => panel.querySelector(`[data-${key}]`);
+    function setEditing(open) {
+      const toggle = find("edit-shift");
+      panel.querySelector("#shift-tools-editor").hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "Close shift tools editor" : "Edit shift tools";
+    }
+    find("edit-shift").onclick = () => setEditing(find("edit-shift").getAttribute("aria-expanded") === "false");
     const hoursForm = find("hours"), ot = find("overtime"), choices = find("shifts");
     const field = (form, name) => form.elements.namedItem(name);
     const status = text => { find("status").textContent = text; };
@@ -266,7 +274,8 @@ globalThis.ShiftTools = (() => {
       const written = save();
       render();
       const target = root.querySelector("[data-shift-tools]") || panel;
-      target.querySelector(`[data-${section}]`).open = true;
+      const toggle = target.querySelector("[data-edit-shift]");
+      if (toggle.getAttribute("aria-expanded") === "false") toggle.click();
       if (section === "ot") {
         const input = target.querySelector('[name="date"]');
         input.value = date;
@@ -286,7 +295,7 @@ globalThis.ShiftTools = (() => {
       roster.shiftHours = next;
       refreshPlan();
       tick();
-      saved("Shift times saved. Replace any reminder affected by the change.", "settings", "[data-settings] summary");
+      saved("Shift times saved. Replace any reminder affected by the change.", "settings", "[data-settings] h3");
     });
     field(ot, "date").onchange = e => editDate(e.target.value);
     find("entries").onchange = e => { if (e.target.value) editDate(e.target.value); };
@@ -303,7 +312,7 @@ globalThis.ShiftTools = (() => {
       try { recordOvertime(state, data.date, data.hours, data.rate, data.multiplier); }
       catch (error) { status(error.message); return; }
       selectedDate = data.date;
-      saved(`Extra overtime saved for ${data.date}.`, "ot", "[data-ot] summary");
+      saved(`Extra overtime saved for ${data.date}.`, "ot", "[data-ot] h3");
     };
     find("remove").onclick = () => {
       delete roster.overtimeByDate[selectedDate];
