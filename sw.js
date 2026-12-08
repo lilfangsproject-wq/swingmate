@@ -1,8 +1,27 @@
-const CACHE = "swingmate-v29";
-const ASSETS = ["./", "./index.html", "./manifest.json?v=6", "./icon-192.png?v=6", "./icon-512.png?v=6", "./apple-touch-icon.png?v=6", "./iphone-sharing.html", "./payslip.mjs"];
+const CACHE = "swingmate-v31";
+const CORE = ["./", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./payslip.mjs"];
+/* Optional: a failure here (or a redirect, e.g. /iphone-sharing.html -> /iphone-sharing) must not break install. */
+const OPTIONAL = ["./iphone-sharing", "./privacy", "./fonts/inter-latin-wght-normal.woff2", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];
+
+/* Cache entries are keyed by URL without the query string, so ?v= cache-busters can't grow the cache. */
+function cacheKey(url) {
+  return new Request(url.origin + url.pathname);
+}
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE).then(async c => {
+      await Promise.all(CORE.map(async u => {
+        const res = await fetch(new Request(u, { cache: "reload" }));
+        if (!res.ok || res.redirected) throw new Error("precache failed: " + u);
+        await c.put(cacheKey(new URL(u, self.location.href)), res);
+      }));
+      await Promise.allSettled(OPTIONAL.map(async u => {
+        const res = await fetch(new Request(u, { cache: "reload" }));
+        if (res.ok && !res.redirected) await c.put(cacheKey(new URL(u, self.location.href)), res);
+      }));
+    }).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", e => {
@@ -16,14 +35,15 @@ self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname) || url.pathname.startsWith(scope.pathname + "api/")) return;
+  const key = cacheKey(url);
   e.respondWith(
     fetch(e.request, e.request.mode === "navigate" ? { cache: "no-cache" } : undefined).then(res => {
-      if (res.ok) {
+      if (res.ok && res.type === "basic" && !res.redirected) {
         const clone = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
+        caches.open(CACHE).then(c => c.put(key, clone));
       }
       return res;
-    }).catch(() => caches.match(e.request))
+    }).catch(() => caches.match(key).then(hit => hit || (e.request.mode === "navigate" ? caches.match(cacheKey(new URL("./", scope))) : undefined)))
   );
 });
 
@@ -35,8 +55,8 @@ self.addEventListener("push", e => {
   e.waitUntil(
     self.registration.showNotification(data.title || "SwingMate", {
       body: data.body || "",
-      icon: "./icon-192.png?v=6",
-      badge: "./icon-192.png?v=6",
+      icon: "./icon-192.png?v=7",
+      badge: "./icon-192.png?v=7",
       data: { url: data.url || "/" }
     })
   );
