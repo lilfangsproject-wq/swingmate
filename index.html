@@ -914,7 +914,7 @@
         </div>
         <div>
           <div class="brand-name">SwingMate</div>
-          <div class="brand-tag">FIFO COMPANION</div>
+          <div class="brand-tag">Shift planner</div>
         </div>
       </div>
       <nav class="side-nav" id="side-nav" aria-label="Main navigation"></nav>
@@ -984,9 +984,11 @@
       "use strict";
 
       var STORAGE_KEY = "swingmate_v3_fresh";
+      var STORAGE_VERSION = 3;
       var ACCOUNT_KEY = "swingmate_account_v1";
       var RIDE_HOME_KEY = "swingmate_ride_home_v1";
       var LOCAL_SURNAME_KEY = "swingmate_surname_v1";
+      const STORAGE_TTL_DAYS = 365;
 
       function getLocalSurname() {
         try { return localStorage.getItem(LOCAL_SURNAME_KEY) || ""; } catch (_) { return ""; }
@@ -997,6 +999,24 @@
           if (clean) localStorage.setItem(LOCAL_SURNAME_KEY, clean);
           else localStorage.removeItem(LOCAL_SURNAME_KEY);
         } catch (_) {}
+      }
+
+      // Enhanced memory layer with versioning, TTL, and auto-save
+      function getStorageMeta() {
+        try { return JSON.parse(localStorage.getItem(`${STORAGE_KEY}_meta`) || "null"); } catch (_) { return null; }
+      }
+      function setStorageMeta(meta) {
+        try { localStorage.setItem(`${STORAGE_KEY}_meta`, JSON.stringify(meta)); } catch (_) {}
+      }
+      function isDataStale(meta) {
+        if (!meta || !meta.savedAt) return true;
+        const ageMs = Date.now() - meta.savedAt;
+        return ageMs > STORAGE_TTL_DAYS * 24 * 3600 * 1000;
+      }
+      function touchStorage() {
+        const meta = getStorageMeta();
+        if (!meta) setStorageMeta({ version: STORAGE_VERSION, savedAt: Date.now() });
+        else meta.savedAt = Date.now(), setStorageMeta(meta);
       }
       function manageBookingUrl(f) {
         var al = ((f && f.airline) || "").toLowerCase();
@@ -1409,9 +1429,22 @@
 
       function load() {
         try {
+          touchStorage();
           var raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return freshState();
           var p = JSON.parse(raw);
+          // Check data version/age
+          var meta = getStorageMeta();
+          if (isDataStale(meta)) {
+            // Stale data: reset to fresh but keep any existing roster/pay if they look valid
+            var kept = { roster: {}, pay: {}, flights: [], expenses: [], checklist: [] };
+            if (p.roster && typeof p.roster === 'object') kept.roster = p.roster;
+            if (p.pay && typeof p.pay === 'object') kept.pay = p.pay;
+            if (Array.isArray(p.flights)) kept.flights = p.flights;
+            if (Array.isArray(p.expenses)) kept.expenses = p.expenses;
+            if (Array.isArray(p.checklist)) kept.checklist = p.checklist;
+            p = kept;
+          }
           var d = freshState();
           return {
             tab: p.tab || d.tab,
@@ -3290,7 +3323,7 @@
             '</div>' +
             (!state.pay.hidePay ? (
               '<div class="row-item" style="flex-wrap:wrap;"><div><strong>Use a payslip</strong><p class="sub-txt">Check suggested figures from a text PDF or .txt file. The file stays on this device.</p></div>' +
-                '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Choose payslip<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain" hidden></label></div>' +
+                '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Choose payslip<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain,.png,.jpg,.jpeg" hidden></label></div>' +
               '<div class="grid-3">' +
                 '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +

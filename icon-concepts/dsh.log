@@ -1,0 +1,3 @@
+[1208/170309.229443:ERROR:electron/shell/common/mac/codesign_util.cc:79] task_name_for_pid: (os/kern) failure (5)
+
+dsh: NO_ADAPTER: no adapter registered for provider "freellmapi"
