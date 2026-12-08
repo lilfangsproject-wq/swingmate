@@ -1,12 +1,14 @@
-const CACHE = "swingmate-v47";
-const CORE = ["./?v=47", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
-  "./icon-maskable-512.png?v=41", "./payslip.mjs?v=46", "./flight-import.mjs?v=44"];
+const CACHE = "swingmate-v49";
+const CORE = ["./?v=49", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
+  "./icon-maskable-512.png?v=41", "./payslip.mjs?v=46", "./flight-import.mjs?v=44",
+  "./shift-tools.js?v=49", "./today-tools.js?v=49", "./smoko-push.js?v=49", "./finances.js?v=49",
+  "./finance-scan.js?v=49", "./cycle-notes.js?v=49", "./partner-sync.js?v=49"];
 /* Optional: a failure here (or a redirect, e.g. /iphone-sharing.html -> /iphone-sharing) must not break install. */
 const OPTIONAL = ["./iphone-sharing", "./privacy", "./fonts/inter-latin-wght-normal.woff2", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];
 
 /* Keep versioned modules paired with their page. Other static entries share one key per path. */
 function cacheKey(url) {
-  if (url.pathname.endsWith(".mjs")) return new Request(url.href);
+  if (url.pathname.endsWith(".mjs") || (url.pathname.endsWith(".js") && url.searchParams.has("v"))) return new Request(url.href);
   return new Request(url.origin + url.pathname);
 }
 
@@ -59,6 +61,7 @@ self.addEventListener("push", e => {
   e.waitUntil(
     self.registration.showNotification(data.title || "SwingMate", {
       body: data.body || "",
+      tag: data.tag || undefined,
       icon: "./icon-192.png?v=41",
       badge: "./icon-192.png?v=41",
       data: { url: data.url || "/" }

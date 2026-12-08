@@ -14,6 +14,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=41">
   <style>
     @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2"); }
+    [data-swing-finance] { display: grid; gap: .9rem; min-width: 0; }
+    [data-swing-finance] .tile { background: var(--card-inner); min-width: 0; }
+    [data-swing-finance] .stat-num { overflow-wrap: anywhere; }
+    [data-swing-finance] details, swingmate-cycle-notes details { padding: .75rem; border: 1px solid var(--border); border-radius: .8rem; }
+    [data-swing-finance] form, [data-swing-finance] li { display: grid; gap: .65rem; margin-top: .65rem; }
+    [data-swing-finance] ul { list-style: none; padding: 0; }
+    [data-swing-finance] [data-fin-status]:empty { display: none; }
   </style>
   <style>
     /* Bento Box Pro v2 Design System & Themes */
@@ -1012,6 +1019,13 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="./smoko-push.js?v=49"></script>
+  <script src="./shift-tools.js?v=49"></script>
+  <script src="./today-tools.js?v=49"></script>
+  <script src="./finance-scan.js?v=49"></script>
+  <script src="./partner-sync.js?v=49"></script>
+  <script src="./finances.js?v=49"></script>
+  <script src="./cycle-notes.js?v=49"></script>
   <script>
     (function () {
       "use strict";
@@ -1733,11 +1747,15 @@
         return accountWrite;
       }
 
+      function cycleContext() {
+        return {ui: state.ui, syncCode: state.syncCode, profileId: accountProfile?.id ?? null};
+      }
       var deleteConfirmOpen = false;
       async function deleteEverything() {
         if (!navigator.onLine) { toast("Go online to delete your data"); return; }
         var code = state.syncCode;
         try {
+          if (SwingMateSmoko.current()) await SwingMateSmoko.cancel();
           var response = accountSession ?
             await fetch("./api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syncCode: code }) }) :
             await fetch("./api/state/" + encodeURIComponent(code), { method: "DELETE" });
@@ -1754,6 +1772,7 @@
         try {
           Object.keys(localStorage).filter(function (k) { return k.indexOf("swingmate_") === 0; }).forEach(function (k) { localStorage.removeItem(k); });
         } catch (_) {}
+        await SwingMateCycleNotes.clearDevice().catch(function () {});
         try { indexedDB.deleteDatabase("swingmate_receipts_v1"); } catch (_) {}
         toast("Everything deleted");
         setTimeout(function () { location.reload(); }, 600);
@@ -1768,6 +1787,7 @@
         try {
           var response = await fetch("./api/account/logout", { method: "POST" });
           if (!response.ok) throw new Error();
+          await SwingMateCycleNotes.clearProfile(cycleContext()).catch(function () {});
           clearTimeout(_syncTimer);
           accountProfile = accountSession = accountConflict = null;
           accountNotice = "";
@@ -2325,12 +2345,16 @@
         var phInfo = countOnSiteHolidaysNextYear(roster);
         var phMult = Math.max(1, Number(p.pubHolMultiplier) || 2.5);
         var phBonusYr = phInfo.count * base * (phMult - 1);
-        var yrGross = (swingGross * swingsYr) + phBonusYr;
+        var nowDate = new Date();
+        var fyStart = nowDate.getFullYear() - (nowDate.getMonth() < 6 ? 1 : 0);
+        var extraOvertime = ShiftTools.overtimeTotal(roster, fyStart + "-07-01", (fyStart + 1) + "-06-30");
+        var rosterGross = swingGross * swingsYr + phBonusYr;
+        var yrGross = rosterGross + extraOvertime;
         var yrSuper = (base * cycStats.onRaw * swingsYr) * (Math.max(0, Number(p.superRate) || 12) / 100);
         const yrGrossN = Number(yrGross || 0);
         const tax = calcTax2026_27(yrGrossN);
         const yrNet = Math.max(0, yrGrossN - tax);
-        return { daily: daily, dayDaily: dayDaily, nightDaily: nightDaily, nightPerNightDay: nightPerNightDay, dayDays: cycStats.dayDays, nightDays: cycStats.nightDays, isCustom: cycStats.isCustom, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGrossN, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list, taxYearLabel: TAX_YEAR_LABEL, tax };
+        return { daily: daily, dayDaily: dayDaily, nightDaily: nightDaily, nightPerNightDay: nightPerNightDay, dayDays: cycStats.dayDays, nightDays: cycStats.nightDays, isCustom: cycStats.isCustom, swingGross: swingGross, extraOvertime: extraOvertime, swingNet: swingsYr ? Math.max(0, rosterGross - calcTax2026_27(rosterGross)) / swingsYr : 0, yrGross: yrGrossN, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list, taxYearLabel: TAX_YEAR_LABEL, tax };
       }
 
       function formatDailySub(pay) {
@@ -2764,7 +2788,7 @@
           '<div class="tile-head"><h2>Find days off together</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
           '<p class="sub-txt">Enter their repeating roster or paste a shared roster link.</p>' +
           '<form id="m-overlap-form" style="display:grid;gap:0.75rem;">' +
-            '<div class="field"><label for="ov-link">Paste a Partner live link (optional)</label><input id="ov-link" type="text" placeholder="https://fifo.8368872.xyz/#share=8,6,2026-12-01,Site"></div>' +
+            '<div class="field"><label for="ov-link">Paste an older roster pattern link (optional)</label><input id="ov-link" type="text" placeholder="https://fifo.8368872.xyz/#share=8,6,2026-12-01,Site"></div>' +
             '<div class="grid-3">' +
               '<div class="field"><label for="ov-name">Label</label><input id="ov-name" type="text" placeholder="Partner / Mate" value="' + esc(pr.name || "Partner") + '"></div>' +
               '<div class="field"><label for="ov-on">On days</label><input id="ov-on" type="number" min="1" max="90" value="' + esc(pr.onDays || 8) + '"></div>' +
@@ -2827,7 +2851,7 @@
           },
           {
             q: "How do I share my roster with my partner or family?",
-            a: "Open the Roster tab and tap Partner live link. Text or WhatsApp that link to your partner — they can open it on their phone to see your live countdown and upcoming swings without changing any of your data."
+            a: "In Roster, tap Share my availability and send the link to your partner. They can add it to compare days off. To see their availability too, add a link from their app. Stop sharing mine revokes your link."
           },
           {
             q: "How do I set up Quick facts?",
@@ -2952,7 +2976,7 @@
             '<div class="chips"><a class="btn btn-ghost" href="#sample-swing">Try a sample roster</a>' +
               (accountSupported && !accountSession ? '<a class="btn btn-ghost" href="./api/account/google">Sign in with Google</a>' : '') +
               '<button type="button" class="btn btn-ghost" id="onb-skip">Skip setup for now</button></div>' +
-            '<p class="sub-txt"><a href="./privacy.html?v=44" target="_blank" rel="noopener">Privacy policy</a></p>' +
+            '<p class="sub-txt"><a href="./privacy.html?v=49" target="_blank" rel="noopener">Privacy policy</a></p>' +
           '</section></div>';
         }
 
@@ -3033,7 +3057,9 @@
       }
 
       function sharedDayOff(date, partner, flightDates) {
-        if (computeDayInfo(date, partner).onSite) return false;
+        if (partner.availabilityToken) {
+          if (!partnerSync.isOff(date, partner)) return false;
+        } else if (computeDayInfo(date, partner).onSite) return false;
         if (!isResidential()) {
           var day = dayInfo(date, flightDates);
           return !day.onSite && day.shiftType !== "travel" && !state.flights.some(function (flight) {
@@ -3076,6 +3102,7 @@
               '<div class="field"><label for="shift-night-start">Night shift starts</label><input id="shift-night-start" name="nightStart" type="time" value="' + esc(hours.nightStart || "19:00") + '"></div>' +
               '<div class="field"><label for="shift-night-end">Night shift ends</label><input id="shift-night-end" name="nightEnd" type="time" value="' + esc(hours.nightEnd || "07:00") + '"></div>' +
             '</div></details><p class="sub-txt">An end time before the start time means the shift ends next day.</p>' +
+              '<div class="field"><label for="shift-smoko">Day shift smoko</label><input id="shift-smoko" name="smoko" type="time" value="' + esc(hours.daySmoko ?? hours.smoko ?? "10:00") + '"></div>' +
           '</div>';
       }
 
@@ -3095,7 +3122,7 @@
             '</div><div class="field"><label for="first-work-day">First day of your rotation</label><input id="first-work-day" name="start" type="date" value="' + monday + '" required></div>' +
             '<p class="sub-txt">Starts with a Monday–Friday work week. Change the days or start date to match your roster.</p>' : '') +
           '<p class="sub-txt" id="work-setup-error" role="status"></p>' +
-          (onboarding ? '<p class="sub-txt"><a href="./privacy.html?v=44" target="_blank" rel="noopener">Privacy policy</a></p>' : '') +
+          (onboarding ? '<p class="sub-txt"><a href="./privacy.html?v=49" target="_blank" rel="noopener">Privacy policy</a></p>' : '') +
           '<button type="submit" class="btn btn-primary">Save work setup</button></form>');
       }
 
@@ -3374,6 +3401,16 @@
             hasFlyOut ? "Fly out" : travelOnly ? "Travel" : night ? "N"+inf.day : (atWork ? "D"+inf.day : "R&R");
           cells += '<button type="button" class="' + cls + '" data-day="' + iso + '" aria-pressed="' + (iso === state.ui.selectedDay) + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + label + '</span>' + flightBadge + matchBadge + (onSiteHol && !dayFlights.length ? '<span class="cal-hol" aria-label="Public holiday">PH</span>' : '') + '</button>';
         }
+        var agenda = Array.from({length: 7}, function (_, offset) {
+          var date = addDays(state.ui.selectedDay, offset);
+          var info = dayInfo(date, flightDates);
+          var shift = local ? localShift(date) : null;
+          var label = local ? (shift ? (shift.night ? "Night shift · " : "Work · ") + shiftHoursLabel(shift) : "Day off") :
+            (info.shiftType === "travel" ? "Travel" : info.onSite ? (info.shiftType === "night" ? "Night shift" : "Work day") : "R&R");
+          var flights = (local ? [] : state.flights).filter(function (flight) { return flight?.departureDate === date; });
+          var numbers = flights.map(function (flight) { return flight.number || "Booked flight"; });
+          return '<button type="button" class="row-item calendar-booking" data-agenda-date="' + date + '"><strong>' + esc(fmtDate(date)) + '</strong><span>' + esc([label].concat(numbers).join(" · ")) + '</span></button>';
+        }).join("");
         var si = dayInfo(state.ui.selectedDay, flightDates);
         var selHol = getWAHoliday(state.ui.selectedDay);
         var selFlights = (fMap[state.ui.selectedDay] || []).slice().sort(function (a, b) {
@@ -3381,7 +3418,7 @@
         });
         var cycStats = getRosterCycleStats();
         var isCustomActive = cycStats.isCustom;
-        var selMatch = pr && !si.onSite && !computeDayInfo(state.ui.selectedDay, pr).onSite;
+        var selMatch = pr && sharedDayOff(state.ui.selectedDay, pr, flightDates);
         var selDayLabel = (si.shiftType === "night"
           ? ("Night Shift (N" + si.day + ")")
           : (si.onSite ? ("On Site (Day " + si.day + ")") : (si.shiftType === "travel" || selFlights.length ? "Travel day · no shift" : ("R&amp;R (Day " + si.day + ")")))) + (selMatch ? ' · <strong style="color:var(--green);">★ Both off</strong>' : '');
@@ -3404,6 +3441,7 @@
         return (
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2 aria-live="polite">' + esc(mName) + '</h2><div class="calendar-month-controls"><button type="button" class="btn btn-secondary btn-sm" id="c-prev" aria-label="Previous month">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next" aria-label="Next month">→</button></div></div>' +
+            '<div class="field"><label for="jump-roster-day">Jump to date</label><input type="date" id="jump-roster-day" value="' + esc(state.ui.selectedDay) + '"></div>' +
             '<div class="cal-grid">' + cells + '</div>' +
             '<div class="calendar-key sub-txt" aria-label="Calendar key"><span><i class="site" aria-hidden="true"></i> Work day</span>' +
               '<span><i class="rr" aria-hidden="true"></i> Day off</span>' + (!local ? '<span><b aria-hidden="true">✈</b> Booked flight</span>' : '') +
@@ -3413,16 +3451,17 @@
               '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + selDayLabel + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
               (local ? '<button type="button" class="btn btn-secondary btn-sm" id="edit-selected-shift">Change shift</button>' : '') +
             '</div>' +
+            '<details class="secondary-options"><summary>Next 7 days from this date</summary>' + agenda + '</details>' +
             monthPicker +
             '<button type="button" class="btn btn-primary btn-sm" id="open-webcal-modal">Add roster to phone or Google Calendar</button>' +
             (!local ? (alignMode === "next-day"
               ? '<p class="sub-txt">Flight-linked roster · Day 1 is the day after arrival.' + (flightDates.length ? '' : ' Add a fly-in to get started.') + '</p>'
               : '<button type="button" class="btn btn-secondary btn-sm" id="start-after-arrival">Fly in a day early? Start work after arrival</button>') : '') +
             (onSiteHols.length ? '<details class="secondary-options"><summary>Public holidays on work days (' + onSiteHols.length + ')</summary><ul class="sub-txt">' + onSiteHols.map(function(h){ return '<li>' + h.day + ' — ' + esc(h.name) + '</li>'; }).join("") + '</ul></details>' : '') +
+            partnerSync.controls() +
             '<button type="button" class="btn btn-secondary btn-sm" id="open-overlap-modal">' + (pr ? 'Compare with ' + esc(pr.name || 'Partner') : 'Compare roster') + '</button>' +
             '<details class="secondary-options" id="roster-tools"' + (document.getElementById("roster-tools")?.open ? ' open' : '') +
               '><summary>Share or export roster</summary><div class="chips">' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
                 '<button type="button" class="btn btn-primary btn-sm" id="export-ics">' + (local ? "Export shifts (.ics)" : "Download roster (.ics)") + '</button>' +
               '</div></details>' +
@@ -3655,7 +3694,7 @@
               '<div class="pay-hero" id="pay-estimate-summary" role="group" aria-label="Expected pay summary" tabindex="-1">' +
                 '<h2>Expected pay</h2><span class="sub-txt" id="m-swing-lbl">' + (state.pay.estimateTax ? 'Estimated take-home per swing' : 'Before tax per swing') + '</span>' +
                 '<div class="big-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div>' +
-                '<p class="sub-txt" id="pay-save-status" role="status"></p>' +
+                '<button type="button" class="btn btn-secondary btn-sm" id="open-finances">Bills &amp; financial dashboard</button><p class="sub-txt" id="pay-save-status" role="status"></p>' +
               '</div>' +
               '<section class="pay-import"><div><h2>Set up pay from a payslip</h2><p class="sub-txt">Choose a photo, PDF or text file. SwingMate reads it on this device and shows what it found.</p></div>' +
               '<div class="payslip-actions">' +
@@ -3667,7 +3706,7 @@
                   '<div class="row-item"><span class="tile-kicker">Per work day before tax</span><span id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
                   '<div class="row-item"><span class="tile-kicker">Yearly before tax</span><strong id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</strong><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
                   '<div class="row-item"><span class="tile-kicker">Estimated yearly take-home</span><strong id="m-yr-net">' + fmtMoney(pay.yrNet) + '</strong></div>' +
-                '</div><p class="sub-txt">Estimates use ' + TAX_YEAR_LABEL + ' resident tax rates and include 2% Medicare. Your actual pay can differ.</p>' +
+                '</div><p class="sub-txt">Yearly totals include ' + fmtMoney(pay.extraOvertime) + ' in extra overtime logged this financial year. It is counted once.</p><p class="sub-txt">Estimates use ' + TAX_YEAR_LABEL + ' resident tax rates and include 2% Medicare. Your actual pay can differ.</p>' +
               '</details>' +
               '<details id="manual-pay" class="roster-settings"><summary>Edit pay settings</summary><div class="roster-settings-body">' +
               '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
@@ -3792,7 +3831,7 @@
           '</div>' +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Privacy &amp; deletion</h2></div>' +
-            '<p class="sub-txt"><a href="./privacy.html?v=44" target="_blank" rel="noopener">Privacy policy</a></p>' +
+            '<p class="sub-txt"><a href="./privacy.html?v=49" target="_blank" rel="noopener">Privacy policy</a></p>' +
             (deleteConfirmOpen ?
               '<p class="sub-txt" role="alert"><strong>Delete everything?</strong> This permanently deletes your cloud copy (roster, flights, pay settings, checklist), any Gmail/Outlook connection, your alert subscription and your link code' + (accountSession ? ', and your account sync data' : '') + ', then clears this device. It can’t be undone.</p>' +
               '<div class="chips"><button type="button" class="btn btn-danger btn-sm" id="delete-confirm">Yes, delete everything</button>' +
@@ -3849,12 +3888,21 @@
           root.innerHTML = viewOnboarding();
           return;
         }
-        if (state.tab === "Today") root.innerHTML = viewToday();
-        else if (state.tab === "Roster") root.innerHTML = viewRoster();
+        if (state.tab === "Today") {
+          root.innerHTML = viewToday();
+          ShiftTools.mount(root, state, save, render, dayInfo, downloadFile);
+          SwingToday.mount(root, state, save, render);
+        }
+        else if (state.tab === "Roster") {
+          root.innerHTML = viewRoster();
+          SwingMateCycleNotes.mount(root, cycleContext());
+        }
         else if (state.tab === "Flights") root.innerHTML = viewFlights();
         else if (state.tab === "Money") {
           var openPaySections = Array.from(root.querySelectorAll("details[id][open]"), function (section) { return section.id; });
-          root.innerHTML = viewMoney();
+          root.innerHTML = viewMoney() + SwingFinance.render(state, calcPay());
+          SwingFinance.bind(root, state, save, render);
+          SwingFinanceScan.mount(root, state, save, render);
           openPaySections.forEach(function (id) {
             var section = document.getElementById(id);
             if (section) section.open = true;
@@ -4213,6 +4261,7 @@
           writeAccount();
           return;
         }
+        if (e.target.id === "open-finances") { document.getElementById("fin-title")?.focus(); return; }
         if (e.target.id === "account-logout") { signOutAccount(); return; }
         if (e.target.id === "account-use-cloud" && accountProfile && accountConflict?.state) {
           activateAccount(accountProfile.id, accountConflict.revision, accountConflict.state, false, state.tab, state.ui);
@@ -4332,9 +4381,11 @@
           return;
         }
 
-        var cd = e.target.closest("[data-day], [data-booking-date]");
+        var cd = e.target.closest("[data-day], [data-booking-date], [data-agenda-date]");
         if (cd) {
-          state.ui.selectedDay = cd.dataset.day || cd.dataset.bookingDate;
+          state.ui.selectedDay = cd.dataset.day || cd.dataset.bookingDate || cd.dataset.agendaDate;
+          var picked = parseISO(state.ui.selectedDay);
+          state.ui.calYear = picked.getFullYear(); state.ui.calMonth = picked.getMonth();
           save(true); render();
           if (cd.dataset.bookingDate) document.getElementById("roster-flight-details")?.focus();
           else document.querySelector('[data-day="' + state.ui.selectedDay + '"]')?.focus({ preventScroll: true });
@@ -4529,13 +4580,6 @@
           return;
         }
 
-        if (e.target.id === "copy-partner-link") {
-          var base = window.location.origin + window.location.pathname;
-          var hash = "#share=" + encodeURIComponent([state.roster.onDays, state.roster.offDays, state.roster.startDate, state.roster.siteName || "Site"].join(","));
-          copyText(base + hash, "Partner roster link copied");
-          return;
-        }
-
         if (e.target.id === "export-ato-csv") {
           var rows = [["Date","Item","Category","Amount (AUD)","Tax Deductible"]];
           state.expenses.forEach(function(ex){
@@ -4721,7 +4765,8 @@
         if (e.target.id === "delete-confirm") { deleteConfirmOpen = false; deleteEverything(); return; }
         if (e.target.id === "wipe-all") {
           var wasSignedIn = !!(accountProfile || accountSession);
-          var finishWipe = function () {
+          var finishWipe = async function () {
+            await SwingMateCycleNotes.clearDevice().catch(function () {});
             clearTimeout(_syncTimer);
             accountProfile = accountSession = accountConflict = null;
             accountNotice = "";
@@ -4802,6 +4847,14 @@
           save(); render();
           return;
         }
+        if (e.target.id === "jump-roster-day" && isCalendarDate(e.target.value)) {
+          var selected = parseISO(e.target.value);
+          state.ui.selectedDay = e.target.value;
+          state.ui.calMonth = selected.getMonth(); state.ui.calYear = selected.getFullYear();
+          save(true); render();
+          document.querySelector('[data-day="' + state.ui.selectedDay + '"]')?.focus();
+          return;
+        }
         if (e.target.id === "setup-payslip") { readSetupPayslip(e.target); return; }
         if (e.target.id === "pay-slip" && e.target.files[0]) {
           reviewPayslip(e.target, e.target.files[0]);
@@ -4877,7 +4930,7 @@
             return;
           }
           state.roster.workMode = mode;
-          if (mode === "residential") state.roster.shiftHours = hours;
+          if (mode === "residential") state.roster.shiftHours = Object.assign({}, state.roster.shiftHours, hours, {daySmoko: values.get("smoko") || ""});
           if (form.dataset.new === "true") {
             if (mode === "fifo") { state.ui.onbStep = 3; closeModal(); render(); return; }
             state.roster.onDays = Number(values.get("on"));
@@ -5193,10 +5246,11 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=47", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=49", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
+
         });
         if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
           navigator.serviceWorker.addEventListener("message", function (ev) {
@@ -5321,7 +5375,10 @@
           if (state.tab === "Today") render();
         }
       });
+      var partnerSync = PartnerSync.create({state: () => state, accountId: () => accountProfile?.id,
+        save, pushStateNow, render, openModal, closeModal, toast, copyText});
       showCurrentView();
+      partnerSync.invite();
     })();
   </script>
 </body>

@@ -1,4 +1,5 @@
 // SwingMate Cloudflare Worker — Static Assets, Silent Sync, Email Routing & Lock-Screen Alerts
+import { handlePartnerSync } from "./partner-sync.mjs";
 import { handleAccount, isAccountCallback } from "./accounts.mjs";
 import { extractFlightsFromText, flightLegKey, readScreenshotFlights } from "../flight-import.mjs";
 export { AccountSync } from "./accounts.mjs";
@@ -361,19 +362,77 @@ async function encryptWebPush(payloadObj, sub) {
   return concatBytes(header, ciphertext);
 }
 
-async function sendWebPush(sub, payloadObj, env) {
+async function sendWebPush(sub, payloadObj, env, ttl = 86400) {
   const jwt = await signVapidJwt(sub.endpoint, env);
   const body = await encryptWebPush(payloadObj, sub);
   return fetch(sub.endpoint, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}`,
       "Content-Encoding": "aes128gcm",
       "Content-Type": "application/octet-stream",
-      TTL: "86400"
+      TTL: String(ttl)
     },
     body
   });
+}
+
+const SMOKO_GRACE_MS = 5 * 60000;
+
+function validSmokoSubscription(sub) {
+  try {
+    const u = new URL(sub.endpoint);
+    const trusted = /^(?:fcm\.googleapis\.com|(?:[\w-]+\.)*push\.apple\.com|(?:[\w-]+\.)*push\.services\.mozilla\.com|(?:[\w-]+\.)*notify\.windows\.com)$/i;
+    return u.protocol === "https:" && !u.username && !u.password && !u.port && trusted.test(u.hostname) &&
+      /^[\w-]{87}$/.test(sub.keys.p256dh) && /^[\w-]{22}$/.test(sub.keys.auth);
+  } catch { return false; }
+}
+
+// One replaceable alarm per device capability; no idle polling or roster scans.
+export class SmokoReminder {
+  constructor(ctx, env) { this.storage = ctx.storage; this.env = env; }
+
+  async fetch(request) {
+    if (request.method === "DELETE") {
+      await this.storage.transaction(async tx => {
+        await tx.delete("pending");
+        await tx.deleteAlarm();
+      });
+      return json({ ok: true });
+    }
+    const { at, shiftDate, subscription } = await request.json();
+    const shiftStart = Date.parse(`${shiftDate}T00:00:00Z`);
+    if (!Number.isSafeInteger(at) || at <= Date.now() || at > Date.now() + 60 * 86400000 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(shiftDate) || !Number.isFinite(shiftStart) ||
+        new Date(shiftStart).toISOString().slice(0, 10) !== shiftDate ||
+        at < shiftStart - 14 * 3600000 || at > shiftStart + 60 * 3600000 ||
+        !validSmokoSubscription(subscription)) return json({ error: "Invalid shift, break time or push subscription." }, 400);
+    await this.storage.transaction(async tx => {
+      await tx.put("pending", { at, shiftDate, subscription });
+      await tx.setAlarm(at);
+    });
+    return json({ ok: true, at, shiftDate });
+  }
+
+  async alarm() {
+    // Claim before dispatch: an alarm retry must never send a second break alert.
+    const reminder = await this.storage.transaction(async tx => {
+      const pending = await tx.get("pending");
+      if (!pending) return;
+      if (pending.at > Date.now()) { await tx.setAlarm(pending.at); return; }
+      await tx.delete("pending");
+      return pending;
+    });
+    if (!reminder) return;
+    const ttl = Math.floor((reminder.at + SMOKO_GRACE_MS - Date.now()) / 1000);
+    if (ttl <= 0) return;
+    const result = await sendWebPush(reminder.subscription, {
+      title: "Smoko time", body: `Break reminder for your ${reminder.shiftDate} shift.`,
+      tag: `smoko-${reminder.shiftDate}`, url: "/"
+    }, this.env, ttl);
+    if (!result.ok) console.warn("Smoko push not accepted:", result.status);
+  }
 }
 
 // --- AES-256-GCM Token Encryption Helpers ---
@@ -716,6 +775,11 @@ export default {
   // HTTP handler: API routes + Static Assets fallback
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/partner/link" || url.pathname === "/api/partner/read") {
+      const limit = await rateLimitCheck(env, `partner:${request.headers.get("CF-Connecting-IP") || "unknown"}`, 120, 60000);
+      if (!limit.allowed) return rateLimited(limit);
+      return handlePartnerSync(request, env, {encryptSecret, decryptSecret});
+    }
     if (url.pathname === "/api/account" || url.pathname.startsWith("/api/account/") || isAccountCallback(url)) return handleAccount(request, url, env);
     if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
       return json({ ok: true });
@@ -794,7 +858,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("google", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=47&tab=Flights&connected=google`, 302);
+      return Response.redirect(`${url.origin}/?v=49&tab=Flights&connected=google`, 302);
     }
 
     // OAuth: Start Microsoft / Outlook
@@ -859,7 +923,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("microsoft", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=47&tab=Flights&connected=microsoft`, 302);
+      return Response.redirect(`${url.origin}/?v=49&tab=Flights&connected=microsoft`, 302);
     }
 
     // OAuth status: GET /api/auth/status/:syncCode
@@ -1060,6 +1124,28 @@ export default {
     }
 
     // Web Push public key
+    if (url.pathname === "/api/smoko") {
+      if (!["PUT", "DELETE"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
+      if (request.headers.get("Origin") !== url.origin) return json({ error: "Origin not allowed" }, 403);
+      const capability = request.headers.get("Authorization") || "";
+      if (!/^Bearer [a-f0-9-]{36}$/.test(capability)) return json({ error: "Device token required" }, 401);
+      if (!env.SMOKO_REMINDERS || (request.method === "PUT" && (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY))) {
+        return json({ error: "Smoko push is unavailable. Set a phone alarm instead." }, 503);
+      }
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const limit = await rateLimitCheck(env, `smoko:${ip}`, 60, 600000);
+      if (!limit.allowed) return rateLimited(limit);
+      let body;
+      if (request.method === "PUT") {
+        try {
+          body = JSON.parse(await readBoundedText(request.body, 8192));
+          if (!body || typeof body !== "object") throw new Error();
+        } catch { return json({ error: "Invalid reminder" }, 400); }
+      }
+      const stub = env.SMOKO_REMINDERS.get(env.SMOKO_REMINDERS.idFromName(capability));
+      return stub.fetch("https://smoko/reminder", { method: request.method, body: JSON.stringify(body) });
+    }
+
     if (url.pathname === "/api/push/key" && request.method === "GET") {
       return json({ publicKey: env.VAPID_PUBLIC_KEY || "" });
     }
