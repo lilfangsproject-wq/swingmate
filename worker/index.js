@@ -29,7 +29,46 @@ function json(data, status = 200) {
 }
 
 function validCode(code) {
-  return typeof code === "string" && /^[a-z0-9-]{6,32}$/i.test(code);
+  return typeof code === "string" && /^[a-z0-9-]{6,64}$/i.test(code);
+}
+
+// Best-effort rate limiting. Fixed window per key.
+// - Costly routes (persist=true) use KV so the limit holds across isolates (fails open on KV error).
+// - Everything else uses a per-isolate in-memory counter (no KV write cost on frequent routes).
+const RL_MEM = new Map();
+async function rateLimitCheck(env, key, limit, windowMs, persist = false) {
+  const now = Date.now();
+  const bucket = Math.floor(now / windowMs);
+  const retryAfter = Math.max(1, Math.ceil(((bucket + 1) * windowMs - now) / 1000));
+  if (persist && env.SWINGMATE_KV) {
+    try {
+      const kvKey = `rl:${key}:${bucket}`;
+      const used = Number(await env.SWINGMATE_KV.get(kvKey)) || 0;
+      if (used >= limit) return { allowed: false, retryAfter };
+      await env.SWINGMATE_KV.put(kvKey, String(used + 1), { expirationTtl: Math.max(60, Math.ceil(windowMs / 1000) * 2) });
+      return { allowed: true, retryAfter: 0 };
+    } catch {
+      return { allowed: true, retryAfter: 0 };
+    }
+  }
+  if (RL_MEM.size > 5000) {
+    for (const [k, v] of RL_MEM) if (v.bucket !== bucket) RL_MEM.delete(k);
+    if (RL_MEM.size > 5000) RL_MEM.clear();
+  }
+  const memKey = `${key}:${windowMs}`;
+  const cur = RL_MEM.get(memKey);
+  if (!cur || cur.bucket !== bucket) {
+    RL_MEM.set(memKey, { bucket, count: 1 });
+    return { allowed: true, retryAfter: 0 };
+  }
+  cur.count += 1;
+  return cur.count > limit ? { allowed: false, retryAfter } : { allowed: true, retryAfter: 0 };
+}
+
+function rateLimited(rl) {
+  const res = json({ error: "Rate limited", retryAfter: rl.retryAfter }, 429);
+  res.headers.set("Retry-After", String(rl.retryAfter));
+  return res;
 }
 
 function cleanICS(s) {
@@ -429,13 +468,16 @@ async function sendWebPush(sub, payloadObj, env) {
 
 // --- AES-256-GCM Token Encryption Helpers ---
 async function getTokenAesKey(env) {
-  const secret = env.TOKEN_ENC_KEY || env.VAPID_PRIVATE_KEY || "swingmate-fallback-key";
+  if (!env.TOKEN_ENC_KEY) throw new Error("TOKEN_ENC_KEY missing");
+  const secret = env.TOKEN_ENC_KEY;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
   return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
 async function encryptSecret(plaintext, env) {
-  const key = await getTokenAesKey(env);
+  let key;
+  try { key = await getTokenAesKey(env); }
+  catch (e) { throw new Error("TOKEN_ENC_KEY_missing"); }
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(
     await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext))
@@ -445,7 +487,9 @@ async function encryptSecret(plaintext, env) {
 
 async function decryptSecret(encObj, env) {
   if (!encObj || !encObj.iv || !encObj.ct) return null;
-  const key = await getTokenAesKey(env);
+  let key;
+  try { key = await getTokenAesKey(env); }
+  catch (e) { throw new Error("TOKEN_ENC_KEY_missing"); }
   const iv = b64uDecode(encObj.iv);
   const ct = b64uDecode(encObj.ct);
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
@@ -553,10 +597,13 @@ async function syncProviderForUser(provider, syncCode, accessToken, env) {
   } else if (provider === "microsoft") {
     const seenIds = new Set();
     const msgs = [];
+    const keywords = [
+      "Qantas", "Virgin Australia", "Alliance", "Network Aviation", "CTM", "FCM", "Rex", "Jetstar", "Airnorth",
+      "itinerary", "booking confirmation", "e-ticket"
+    ];
+    const searchQ = keywords.map(k => `"${k}"`).join(" OR ");
     const endpoints = [
-      "https://graph.microsoft.com/v1.0/me/messages?$top=40&$orderby=receivedDateTime%20desc&$select=id,subject,receivedDateTime,body",
-      "https://graph.microsoft.com/v1.0/me/messages?$search=%22Qantas%22&$top=20&$select=id,subject,receivedDateTime,body",
-      "https://graph.microsoft.com/v1.0/me/messages?$search=%22flight%22&$top=20&$select=id,subject,receivedDateTime,body"
+      `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(searchQ)}&$top=10&$select=id,subject,receivedDateTime,body`,
     ];
     for (const ep of endpoints) {
       try {
@@ -619,8 +666,8 @@ export default {
   async email(message, env, ctx) {
     try {
       const to = (message.to || "").toLowerCase();
-      const plusM = to.match(/\+([a-z0-9-]{6,32})@/);
-      const localM = to.match(/^([a-z0-9-]{6,32})@/);
+      const plusM = to.match(/\+([a-z0-9-]{6,64})@/);
+      const localM = to.match(/^([a-z0-9-]{6,64})@/);
       const syncCode = plusM ? plusM[1] : localM ? localM[1] : null;
 
       if (!validCode(syncCode) || !env.SWINGMATE_KV) {
@@ -660,9 +707,10 @@ export default {
   async scheduled(event, env, ctx) {
     if (!env.SWINGMATE_KV) return;
 
-    // 1. Poll connected OAuth inboxes
+    // 1. Poll connected OAuth inboxes (skipped, fail closed, if TOKEN_ENC_KEY is not configured)
     let oauthCursor;
-    do {
+    if (!env.TOKEN_ENC_KEY) console.error(JSON.stringify({ event: "token_enc_key_missing", detail: "OAuth inbox sync skipped" }));
+    else do {
       const oList = await env.SWINGMATE_KV.list({ prefix: "oauth:", cursor: oauthCursor });
       oauthCursor = oList.list_complete ? undefined : oList.cursor;
       for (const item of oList.keys) {
@@ -774,7 +822,7 @@ export default {
   // HTTP handler: API routes + Static Assets fallback
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/account/") || isAccountCallback(url)) return handleAccount(request, url, env);
+    if (url.pathname === "/api/account" || url.pathname.startsWith("/api/account/") || isAccountCallback(url)) return handleAccount(request, url, env);
     if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
       return json({ ok: true });
     }
@@ -796,7 +844,7 @@ export default {
       if (!validCode(code) || !env.SWINGMATE_KV) {
         return Response.redirect(`${url.origin}/?tab=Flights&auth_err=invalid_code`, 302);
       }
-      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.TOKEN_ENC_KEY) {
         return Response.redirect(`${url.origin}/?tab=Flights&auth_err=not_configured`, 302);
       }
       const nonce = crypto.randomUUID();
@@ -861,7 +909,7 @@ export default {
       if (!validCode(code) || !env.SWINGMATE_KV) {
         return Response.redirect(`${url.origin}/?tab=Flights&auth_err=invalid_code`, 302);
       }
-      if (!env.MS_CLIENT_ID || !env.MS_CLIENT_SECRET) {
+      if (!env.MS_CLIENT_ID || !env.MS_CLIENT_SECRET || !env.TOKEN_ENC_KEY) {
         return Response.redirect(`${url.origin}/?tab=Flights&auth_err=not_configured`, 302);
       }
       const nonce = crypto.randomUUID();
@@ -921,7 +969,7 @@ export default {
     }
 
     // OAuth status: GET /api/auth/status/:syncCode
-    const mAuthStatus = url.pathname.match(/^\/api\/auth\/status\/([a-z0-9-]{6,32})$/i);
+    const mAuthStatus = url.pathname.match(/^\/api\/auth\/status\/([a-z0-9-]{6,64})$/i);
     if (mAuthStatus && request.method === "GET") {
       if (!env.SWINGMATE_KV) return json({ google: false, microsoft: false });
       const code = mAuthStatus[1].toLowerCase();
@@ -938,10 +986,13 @@ export default {
     }
 
     // OAuth disconnect: POST /api/auth/disconnect/:syncCode
-    const mAuthDisc = url.pathname.match(/^\/api\/auth\/disconnect\/([a-z0-9-]{6,32})$/i);
+    const mAuthDisc = url.pathname.match(/^\/api\/auth\/disconnect\/([a-z0-9-]{6,64})$/i);
     if (mAuthDisc && request.method === "POST") {
       if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
       const code = mAuthDisc[1].toLowerCase();
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const discL = await rateLimitCheck(env, `disc:${ip}`, 20, 600000);
+      if (!discL.allowed) return rateLimited(discL);
       let provider = "all";
       try {
         const body = JSON.parse(await readBoundedText(request.body, 1024));
@@ -959,6 +1010,9 @@ export default {
     // Workers AI Screenshot Parser: POST /api/parse-screenshot
     if (url.pathname === "/api/parse-screenshot" && request.method === "POST") {
       if (!env.AI) return json({ error: "Image reader not configured" }, 503);
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const ssL = await rateLimitCheck(env, `screenshot:${ip}`, 10, 3600000, true);
+      if (!ssL.allowed) return rateLimited(ssL);
       const raw = await readBoundedText(request.body, MAX_IMAGE_BYTES);
       let body;
       try {
@@ -1000,7 +1054,7 @@ export default {
           });
           aiText = res2?.description || res2?.response || "";
         } catch (err2) {
-          return json({ error: "Could not read screenshot", detail: String(err2) }, 500);
+          return json({ error: "Could not read screenshot" }, 500);
         }
       }
 
@@ -1045,10 +1099,13 @@ export default {
     }
 
     // Live Calendar Subscription: GET /api/ics/:syncCode(.ics)
-    const mIcs = url.pathname.match(/^\/api\/ics\/([a-z0-9-]{6,32})(?:\.ics)?$/i);
+    const mIcs = url.pathname.match(/^\/api\/ics\/([a-z0-9-]{6,64})(?:\.ics)?$/i);
     if (mIcs && request.method === "GET") {
       if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
       const code = mIcs[1].toLowerCase();
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const rl = await rateLimitCheck(env, `ics:${ip}`, 90, 3600000);
+      if (!rl.allowed) return rateLimited(rl);
       const [stateDoc, extraFlights] = await Promise.all([
         env.SWINGMATE_KV.get(`state:${code}`, "json"),
         env.SWINGMATE_KV.get(`flights:${code}`, "json")
@@ -1066,10 +1123,15 @@ export default {
     }
 
     // Silent Auto-Sync: GET/PUT /api/state/:syncCode
-    const mState = url.pathname.match(/^\/api\/state\/([a-z0-9-]{6,32})$/i);
+    const mState = url.pathname.match(/^\/api\/state\/([a-z0-9-]{6,64})$/i);
     if (mState) {
       if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
       const code = mState[1].toLowerCase();
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const rl = await rateLimitCheck(env, `state:${ip}`, 120, 60000);
+      if (!rl.allowed) return rateLimited(rl);
+      const rlc = await rateLimitCheck(env, `statecode:${code}`, 240, 60000);
+      if (!rlc.allowed) return rateLimited(rlc);
       if (request.method === "GET") {
         const doc = await env.SWINGMATE_KV.get(`state:${code}`, "json");
         return json({ state: doc?.state || null, updatedAt: doc?.updatedAt || 0 });
@@ -1093,6 +1155,15 @@ export default {
         );
         return json({ ok: true, updatedAt });
       }
+      if (request.method === "DELETE") {
+        await env.SWINGMATE_KV.delete(`state:${code}`);
+        await env.SWINGMATE_KV.delete(`flights:${code}`);
+        await env.SWINGMATE_KV.delete(`push:${code}`);
+        for (const prov of ["google", "microsoft"]) {
+          await env.SWINGMATE_KV.delete(`oauth:${prov}:${code}`);
+        }
+        return json({ ok: true });
+      }
     }
 
     // Web Push public key
@@ -1101,10 +1172,13 @@ export default {
     }
 
     // Web Push subscribe/unsubscribe
-    const mPush = url.pathname.match(/^\/api\/push\/subscribe\/([a-z0-9-]{6,32})$/i);
+    const mPush = url.pathname.match(/^\/api\/push\/subscribe\/([a-z0-9-]{6,64})$/i);
     if (mPush) {
       if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
       const code = mPush[1].toLowerCase();
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const recvL = await rateLimitCheck(env, `push:${ip}`, 60, 3600000);
+      if (!recvL.allowed) return rateLimited(recvL);
       if (request.method === "POST") {
         const raw = await readBoundedText(request.body, 8192);
         let sub;
@@ -1128,10 +1202,14 @@ export default {
     }
 
     // GET / DELETE /api/flights/:code -> trigger live OAuth inbox check + return flights
-    const mGet = url.pathname.match(/^\/api\/flights\/([a-z0-9-]{6,32})$/i);
-    if (mGet && request.method === "GET") {
+    const mGet = url.pathname.match(/^\/api\/flights\/([a-z0-9-]{6,64})$/i);
+    if (mGet) {
       if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
       const code = mGet[1].toLowerCase();
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const rl = await rateLimitCheck(env, `flights:${ip}`, 240, 3600000);
+      if (!rl.allowed) return rateLimited(rl);
+      if (request.method === "GET") {
       for (const prov of ["microsoft", "google"]) {
         const key = `oauth:${prov}:${code}`;
         const rec = await env.SWINGMATE_KV.get(key, "json");
@@ -1153,11 +1231,11 @@ export default {
       }
       const flights = (await env.SWINGMATE_KV.get(`flights:${code}`, "json")) || [];
       return json({ flights });
-    }
-    if (mGet && request.method === "DELETE") {
-      if (!env.SWINGMATE_KV) return json({ error: "Storage not configured" }, 503);
-      await env.SWINGMATE_KV.delete(`flights:${mGet[1].toLowerCase()}`);
-      return json({ ok: true });
+      }
+      if (request.method === "DELETE") {
+        await env.SWINGMATE_KV.delete(`flights:${code}`);
+        return json({ ok: true });
+      }
     }
 
     // Serve SwingMate PWA static assets
