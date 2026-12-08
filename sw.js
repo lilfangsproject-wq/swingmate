@@ -1,10 +1,11 @@
-const CACHE = "swingmate-v34";
-const CORE = ["./", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./payslip.mjs"];
+const CACHE = "swingmate-v35";
+const CORE = ["./?v=35", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./payslip.mjs?v=35"];
 /* Optional: a failure here (or a redirect, e.g. /iphone-sharing.html -> /iphone-sharing) must not break install. */
 const OPTIONAL = ["./iphone-sharing", "./privacy", "./fonts/inter-latin-wght-normal.woff2", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];
 
-/* Cache entries are keyed by URL without the query string, so ?v= cache-busters can't grow the cache. */
+/* Keep the reader version paired with its page. Other static entries share one key per path. */
 function cacheKey(url) {
+  if (url.pathname.endsWith("/payslip.mjs")) return new Request(url.href);
   return new Request(url.origin + url.pathname);
 }
 
@@ -36,8 +37,10 @@ self.addEventListener("fetch", e => {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname) || url.pathname.startsWith(scope.pathname + "api/")) return;
   const key = cacheKey(url);
+  const shell = e.request.mode === "navigate" && url.pathname === scope.pathname;
+  if (shell) url.searchParams.set("v", CACHE.slice("swingmate-v".length));
   e.respondWith(
-    fetch(e.request, e.request.mode === "navigate" ? { cache: "no-cache" } : undefined).then(res => {
+    fetch(shell ? url.href : e.request, e.request.mode === "navigate" ? { cache: "no-cache" } : undefined).then(res => {
       if (res.ok && res.type === "basic" && !res.redirected) {
         const clone = res.clone();
         caches.open(CACHE).then(c => c.put(key, clone));
