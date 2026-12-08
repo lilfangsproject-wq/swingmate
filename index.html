@@ -362,7 +362,6 @@
     .payslip-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .payslip-actions .btn { flex: 1 1 auto; }
     #payslip-status:empty { display: none; }
-    .payslip-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; }
 
     .big-num {
       font-size: clamp(2.4rem, 5.2vw, 3.2rem);
@@ -1673,8 +1672,6 @@
       function closeModal() {
         modalRoot.classList.remove("open");
         modalRoot.inert = true;
-        var payslipText = modalBody.querySelector(".payslip-text");
-        if (payslipText) payslipText.textContent = "";
       }
 
       function computeDayInfo(iso, rosterObj) {
@@ -3601,7 +3598,6 @@
           status.textContent = "";
           if (!input.isConnected || state.tab !== "Money" || modalRoot.classList.contains("open")) return;
           var figures = result.figures;
-          var readText = result.text.trim();
           var dollars = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
           var forms = Object.keys(PAYSLIP_RATES).filter(function (key) { return figures[key]; }).map(function (key) {
             return '<form class="field" data-payslip-rate="' + key + '">' +
@@ -3615,11 +3611,9 @@
             (figures.net ? '<p class="sub-txt">Take-home pay on slip: ' + dollars.format(figures.net) + '</p>' : '') +
             (figures.gross ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + figures.gross + '">Use gross in Pay check</button>' : '') +
             (forms ? '<p class="sub-txt">Check the suggested rate against your payslip. Only the rate you choose is saved. Hours, allowances and overtime still use your current settings.</p>' + forms :
-              '<p class="sub-txt">' + (readText ? "I found text, but couldn’t identify a pay rate. Try a close-up of the earnings table, or enter your rate manually." :
+              '<p class="sub-txt">' + (result.hasText ? "I found text, but couldn’t identify a pay rate. Try a close-up of the earnings table, or enter your rate manually." :
                 "I couldn’t read any text. Try a sharp screenshot or a straight, well-lit photo.") + '</p>' +
-              '<button type="button" class="btn btn-secondary" data-manual-pay>Enter rate manually</button>') +
-            (readText ? '<details class="roster-settings"><summary>See the text read from your payslip</summary><pre class="payslip-text sub-txt">' +
-              esc(readText.slice(0, 12000)) + '</pre></details>' : '')
+              '<button type="button" class="btn btn-secondary" data-manual-pay>Enter rate manually</button>')
           );
           document.getElementById("payslip-review-title").focus();
         } catch (error) {

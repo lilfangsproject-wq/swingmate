@@ -1,4 +1,4 @@
-const MONEY = "(?:\\$\\s*)?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,4})?)";
+const MONEY = "(?:\\$\\s*)?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,4}|,\\d{4})?)";
 const LABELS = {
   hourlyRate: "base hourly rate|ordinary hourly rate|hourly pay rate|hourly rate|rate per hour",
   flatDayRate: "flat day rate|daily rate|day rate",
@@ -9,19 +9,31 @@ const LABELS = {
 
 export function extractPayFigures(text) {
   const candidates = Object.fromEntries(Object.keys(LABELS).map(key => [key, new Set()]));
-  const rateRow = "(?:ordinary(?: hours| time| earnings| pay)?|base(?: hours| rate| pay)|normal hours|standard hours|regular hours|ordinary time earnings)";
+  const rateRow = "(?:ordinary(?: hours| time| earnings| pay)?|base(?: hours| rate| pay)|normal(?: hours)?|standard hours|regular hours|ordinary time earnings)";
   const suffix = "(?:\\s*(?:AUD|per hour|\\/hr|per day|\\/day|per annum|p\\.a\\.))?";
   const labels = Object.entries(LABELS).map(([key, label]) =>
     [key, new RegExp(`^(?:${label})\\s*[:=]?\\s*(?:${MONEY}${suffix})?$`, "i")]
   );
   const amountOnly = new RegExp(`^${MONEY}${suffix}$`, "i");
   const ordinary = new RegExp(`^${rateRow}\\s+${MONEY}(?:\\s*(?:hours?|hrs?))?\\s+${MONEY}\\s+${MONEY}(?:\\s|$)`, "i");
-  const value = amount => Number(amount.replace(/,/g, ""));
+  const earningsHeader = /^gross taxable income post tax earnings post tax deductions tax net income$/i;
+  const tableAmount = /^(?:00|[+-]?(?:\d{1,3}(?:,\d{3})+|\d*)\.\d{2})$/;
+  const value = amount => Number(/^\d+,\d{4}$/.test(amount) ? amount.replace(",", ".") : amount.replace(/,/g, ""));
   const lines = String(text).split(/\r?\n/).map(line =>
     line.trim().replace(/[|¦]/g, " ").replace(/\s+/g, " ")
   ).filter(Boolean);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    // ADP puts period totals under a six-column header; don't pick up YTD or bank figures.
+    if (earningsHeader.test(line)) {
+      const amounts = (lines[i + 1] || "").split(" ");
+      if (amounts.length === 6 && amounts.every(amount => tableAmount.test(amount))) {
+        for (const [key, index] of [["gross", 0], ["net", 5]]) {
+          const total = value(amounts[index]);
+          if (total > 0 && total <= 10000000) candidates[key].add(total);
+        }
+      }
+    }
     for (const [key, pattern] of labels) {
       const matched = pattern.exec(line);
       const amount = matched && (matched[1] || amountOnly.exec(lines[i + 1] || "")?.[1]);
@@ -64,7 +76,9 @@ async function scanImage(source, onProgress) {
     await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.AUTO, preserve_interword_spaces: "1" });
     first = (await worker.recognize(source)).data.text;
     const figures = extractPayFigures(first);
-    if (figures.hourlyRate || figures.flatDayRate || figures.annualSalary) return first;
+    const adpSummary = /^Normal\s+/im.test(first) && /taxable income/i.test(first);
+    if ((figures.hourlyRate || figures.flatDayRate || figures.annualSalary) &&
+        (!adpSummary || (figures.gross && figures.net))) return first;
     await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.SINGLE_BLOCK });
     const second = (await worker.recognize(source)).data.text;
     return first.trim() === second.trim() ? first : [first, second].join("\n\n");
@@ -90,6 +104,33 @@ function imageCanvas(width, height) {
   return canvas;
 }
 
+function screenshotPage(image) {
+  const width = image.naturalWidth, height = image.naturalHeight;
+  const probe = document.createElement("canvas");
+  probe.width = 64;
+  probe.height = 128;
+  const context = probe.getContext("2d", { willReadFrequently: true });
+  context.drawImage(image, 0, 0, probe.width, probe.height);
+  const pixels = context.getImageData(0, 0, probe.width, probe.height).data;
+  const lightRows = [];
+  for (let y = 0; y < probe.height; y++) {
+    let light = 0;
+    for (let x = 0; x < probe.width; x++) {
+      const offset = (y * probe.width + x) * 4;
+      if (pixels[offset + 3] > 220 && Math.min(pixels[offset], pixels[offset + 1], pixels[offset + 2]) > 215) light++;
+    }
+    if (light > probe.width * 0.72) lightRows.push(y);
+  }
+  const top = lightRows[0], bottom = lightRows[lightRows.length - 1];
+  // Crop only when a broad light page is surrounded by clear margins, as in a phone screenshot.
+  if (top >= 5 && bottom <= probe.height - 6 && lightRows.length > probe.height * 0.35) {
+    const start = Math.max(0, Math.floor((top - 2) * height / probe.height));
+    const end = Math.min(height, Math.ceil((bottom + 3) * height / probe.height));
+    return { width, height: end - start, top: start };
+  }
+  return { width, height, top: 0 };
+}
+
 async function readPhoto(file, onProgress) {
   const url = URL.createObjectURL(file);
   try {
@@ -98,11 +139,13 @@ async function readPhoto(file, onProgress) {
     await image.decode().catch(() => {
       throw new Error("This photo format couldn’t be opened. Try a screenshot, JPEG or PNG.");
     });
-    const canvas = imageCanvas(image.naturalWidth, image.naturalHeight);
+    const page = screenshotPage(image);
+    const scale = Math.max(1, Math.min(3, 2400 / Math.max(page.width, page.height)));
+    const canvas = imageCanvas(page.width * scale, page.height * scale);
     const context = canvas.getContext("2d", { alpha: false });
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, page.top, page.width, page.height, 0, 0, canvas.width, canvas.height);
     return await scanImage(canvas, onProgress);
   } finally {
     URL.revokeObjectURL(url);
@@ -111,7 +154,7 @@ async function readPhoto(file, onProgress) {
 
 export async function readPayslipDocument(file, onProgress) {
   const text = await readPayslipText(file, onProgress);
-  return { figures: extractPayFigures(text), text };
+  return { figures: extractPayFigures(text), hasText: /\p{L}|\d/u.test(text) };
 }
 
 export async function readPayslip(file, onProgress) {
