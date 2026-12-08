@@ -1,5 +1,5 @@
-const CACHE = "swingmate-v46";
-const CORE = ["./?v=46", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
+const CACHE = "swingmate-v47";
+const CORE = ["./?v=47", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
   "./icon-maskable-512.png?v=41", "./payslip.mjs?v=46", "./flight-import.mjs?v=44"];
 /* Optional: a failure here (or a redirect, e.g. /iphone-sharing.html -> /iphone-sharing) must not break install. */
 const OPTIONAL = ["./iphone-sharing", "./privacy", "./fonts/inter-latin-wght-normal.woff2", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];

@@ -2721,22 +2721,28 @@
         );
       }
 
-      function liveCalendarUrls() {
-        var origin = (window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "https://fifo.8368872.xyz";
-        var httpsUrl = origin + "/api/ics/" + encodeURIComponent(state.syncCode) + ".ics";
-        var webcalUrl = httpsUrl.replace(/^https?:\/\//i, "webcal://");
-        return { httpsUrl: httpsUrl, webcalUrl: webcalUrl };
-      }
-
-      function showWebcalModal() {
-        var urls = liveCalendarUrls();
-        openModal(
-          '<div class="tile-head"><div><div class="eyebrow">LIVE CALENDAR</div><h2>Auto-updating swing &amp; flight feed</h2></div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
-          '<p class="sub-txt">Subscribe once — any new flights, seat numbers, or roster changes sync straight to your phone calendar automatically.</p>' +
-          '<a class="btn btn-primary" href="' + esc(urls.webcalUrl) + '" style="width:100%;">Subscribe on iPhone / Apple Calendar</a>' +
-          '<button type="button" class="btn btn-secondary" id="copy-webcal-url" data-url="' + esc(urls.httpsUrl) + '" style="width:100%;">Copy URL (for Google / Outlook / Partner)</button>' +
-          '<p class="sub-txt" style="font-size:0.76rem;word-break:break-all;">' + esc(urls.httpsUrl) + '</p>'
-        );
+      async function showWebcalModal(button) {
+        button.disabled = true;
+        var owner = accountProfile?.id;
+        var device = state.syncCode;
+        try {
+          if (!await pushStateNow()) throw Error();
+          var response = await fetch("./api/calendar-link?" + (owner ? "account" : "device=" + encodeURIComponent(device)), {method: "POST"});
+          if (!response.ok) throw Error();
+          var path = (await response.json()).path;
+          if (!/^\/api\/calendar\/[\w.-]+\.ics$/.test(path)) throw Error();
+          if (owner !== accountProfile?.id || device !== state.syncCode || !button.isConnected) return;
+          var url = location.origin + path;
+          var webcal = url.replace(/^https?:/, "webcal:");
+          openModal('<div class="tile-head"><h2>Add roster to calendar</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+            '<p class="sub-txt">' + (isResidential() ? 'Your next 90 days of work shifts, including one-off changes.' : 'Your roster and booked flights.') + ' Subscribe once. Your calendar app controls how often it refreshes.</p>' +
+            '<a class="btn btn-primary" href="' + esc(webcal) + '">Add to Apple Calendar</a>' +
+            '<a class="btn btn-secondary" target="_blank" rel="noopener noreferrer" href="https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal) + '">Add to Google Calendar</a>' +
+            '<p class="sub-txt">If Google doesn’t show Add, open Google Calendar on a computer and choose Other calendars → + → From URL. Paste the link below. The calendar will also appear on your phone with the same Google account.</p>' +
+            '<button type="button" class="btn btn-secondary" id="copy-webcal-url" data-url="' + esc(url) + '">Copy subscription link</button>' +
+            '<p class="sub-txt">Anyone with this link can read your calendar.</p>');
+        } catch (_) { toast("Couldn’t connect your calendar. Try again online or download the .ics file under Share or export roster."); }
+        finally { button.disabled = false; }
       }
 
       function parsePartnerShareString(str) {
@@ -3408,6 +3414,7 @@
               (local ? '<button type="button" class="btn btn-secondary btn-sm" id="edit-selected-shift">Change shift</button>' : '') +
             '</div>' +
             monthPicker +
+            '<button type="button" class="btn btn-primary btn-sm" id="open-webcal-modal">Add roster to phone or Google Calendar</button>' +
             (!local ? (alignMode === "next-day"
               ? '<p class="sub-txt">Flight-linked roster · Day 1 is the day after arrival.' + (flightDates.length ? '' : ' Add a fly-in to get started.') + '</p>'
               : '<button type="button" class="btn btn-secondary btn-sm" id="start-after-arrival">Fly in a day early? Start work after arrival</button>') : '') +
@@ -3417,8 +3424,7 @@
               '><summary>Share or export roster</summary><div class="chips">' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
-                (!local ? '<button type="button" class="btn btn-secondary btn-sm" id="open-webcal-modal">Live calendar</button>' : '') +
-                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">' + (local ? "Export shifts (.ics)" : "Add swings to iPhone Calendar") + '</button>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">' + (local ? "Export shifts (.ics)" : "Download roster (.ics)") + '</button>' +
               '</div></details>' +
           '</div>' +
           (!local ? '<section class="tile span-12" aria-labelledby="calendar-flights-heading">' +
@@ -4508,10 +4514,9 @@
         }
 
         if (e.target.id === "open-webcal-modal") {
-          if (accountProfile) { toast("Use Export swings for a calendar file"); return; }
-          pushStateNow(); showWebcalModal(); return;
+          showWebcalModal(e.target); return;
         }
-        if (e.target.id === "copy-webcal-url") { copyText(e.target.getAttribute("data-url") || liveCalendarUrls().httpsUrl, "Live calendar URL copied"); return; }
+        if (e.target.id === "copy-webcal-url") { copyText(e.target.dataset.url, "Calendar link copied"); return; }
         if (e.target.id === "open-overlap-modal" || e.target.id === "open-overlap-modal-2") { showOverlapModal(); return; }
         if (e.target.id === "clear-overlap-btn") { state.roster.partnerRoster = null; save(); closeModal(); render(); toast("Roster overlap cleared"); return; }
         if (e.target.id === "edit-selected-shift" && isResidential()) { showShiftEdit(state.ui.selectedDay); return; }
@@ -5188,7 +5193,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=46", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=47", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
