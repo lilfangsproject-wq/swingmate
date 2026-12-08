@@ -10,6 +10,39 @@ globalThis.ShiftTools = (() => {
   const inside = (start, end, time) => end > start ? time >= start && time < end :
     time >= start || time < end;
 
+  const pairedFields = ["Start", "End", "Smoko", "Smoko2", "Smoko3"];
+  const nightSwitch = '<label class="field"><span><input type="checkbox" data-mirror-night> Use day shift times for nights (+12 hours)</span></label>';
+
+  function oppositeTime(time) {
+    if (!clock.test(time)) return "";
+    return String((Number(time.slice(0, 2)) + 12) % 24).padStart(2, "0") + time.slice(2);
+  }
+
+  function bindNightSwitch(form, hours) {
+    const toggle = form.querySelector("[data-mirror-night]");
+    toggle.checked = hours.mirrorNight ?? pairedFields.every(key =>
+      !hours["night" + key] || hours["night" + key] === oppositeTime(hours["day" + key]));
+    function refresh() {
+      for (const key of pairedFields) {
+        const day = form.elements.namedItem("day" + key);
+        const night = form.elements.namedItem("night" + key);
+        if (!day || !night) continue;
+        night.readOnly = toggle.checked;
+        if (toggle.checked) night.value = oppositeTime(day.value);
+      }
+    }
+    toggle.onchange = refresh;
+    form.addEventListener("input", e => { if (e.target.name?.startsWith("day")) refresh(); });
+    refresh();
+    return refresh;
+  }
+
+  function applyNightSwitch(form, hours) {
+    hours.mirrorNight = form.querySelector("[data-mirror-night]").checked;
+    if (hours.mirrorNight) for (const key of pairedFields) hours["night" + key] = oppositeTime(hours["day" + key]);
+    return hours;
+  }
+
   function breakTimes(hours, kind) {
     return [hours[kind + "Smoko"] ?? hours.smoko, hours[kind + "Smoko2"], hours[kind + "Smoko3"]].filter(Boolean);
   }
@@ -167,7 +200,7 @@ globalThis.ShiftTools = (() => {
     panel.innerHTML = `<h2>Shift tools</h2><strong data-clock></strong><p data-break></p>
       <button type="button" class="btn btn-secondary btn-sm" data-edit-shift aria-expanded="false" aria-controls="shift-tools-editor">Edit shift tools</button>
       <div id="shift-tools-editor" hidden><section data-settings><h3 tabindex="-1">Shift and smoko times</h3>
-        <form data-hours class="action-stack">${timeRow("day")}${timeRow("night")}
+        <form data-hours class="action-stack">${timeRow("day")}${nightSwitch}${timeRow("night")}
         <label class="field">Site time zone<input name="timeZone" placeholder="e.g. Australia/Perth"></label>
         <p class="sub-txt">Leave the zone blank to use your device time. A finish before the start is the next day.</p>
         <button class="btn btn-primary">Save shift times</button></form></section>
@@ -209,8 +242,10 @@ globalThis.ShiftTools = (() => {
     for (const input of hoursForm.querySelectorAll("input"))
       input.value = hours[input.name] ?? (input.name === "daySmoko" ? hours.smoko || "" : "");
 
+    const refreshNight = bindNightSwitch(hoursForm, hours);
     find("break-preset").onclick = () => {
       ["09:00", "12:00", "15:00"].forEach((time, i) => field(hoursForm, ["daySmoko", "daySmoko2", "daySmoko3"][i]).value = time);
+      refreshNight();
       status("Three day breaks selected. Save shift times to apply.");
     };
     let plan, zone, instantFormat, selectedDate, choiceKey, busy = false;
@@ -297,6 +332,7 @@ globalThis.ShiftTools = (() => {
     hoursForm.addEventListener("submit", e => {
       e.preventDefault();
       const next = { ...roster.shiftHours, ...Object.fromEntries(new FormData(hoursForm)) };
+      applyNightSwitch(hoursForm, next);
       next.timeZone = next.timeZone.trim();
       const error = validateHours(next);
       if (error) { status(error); return; }
@@ -362,6 +398,6 @@ globalThis.ShiftTools = (() => {
     tick();
     return cleanup;
   }
-  return Object.freeze({ mount, validateHours, schedule, countdown, smokoICS, reminders, requestSmokoPush,
+  return Object.freeze({ mount, nightSwitch, bindNightSwitch, applyNightSwitch, validateHours, schedule, countdown, smokoICS, reminders, requestSmokoPush,
     recordOvertime, overtimeTotal });
 })();
