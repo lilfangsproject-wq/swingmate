@@ -1,5 +1,5 @@
-const CACHE = "swingmate-v51";
-const CORE = ["./?v=51", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
+const CACHE = "swingmate-v52";
+const CORE = ["./?v=52", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
   "./icon-maskable-512.png?v=41", "./payslip.mjs?v=46", "./flight-import.mjs?v=44",
   "./shift-tools.js?v=51", "./today-tools.js?v=50", "./smoko-push.js?v=49", "./finances.js?v=49",
   "./finance-scan.js?v=49", "./cycle-notes.js?v=49", "./partner-sync.js?v=49"];

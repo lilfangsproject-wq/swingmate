@@ -720,13 +720,13 @@
         left: 0;
         right: 0;
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
         background: var(--card);
         border-top: 1px solid var(--border);
         padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
         z-index: 100;
       }
-      .mob-nav.local-nav { grid-template-columns: repeat(5, 1fr); }
+      .mob-nav.local-nav { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
       .m-btn {
         display: flex;
         flex-direction: column;
@@ -2810,7 +2810,7 @@
         { n:"Flights", e:"FLY IN & FLY HOME", t:"Flights", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>' },
         { n:"Money", e:"SUPER, SAVINGS & TAX", t:"Pay", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6"/></svg>' },
         { n:"R&R", e:"LEAVE & PACKING", t:"Time off", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' },
-        { n:"Settings", e:"THEME & BACKUP", t:"Settings", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
+        { n:"Settings", e:"MAKE IT YOURS", t:"Customisations", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
       ];
 
       var deviceTheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -2976,7 +2976,7 @@
             '<div class="chips"><a class="btn btn-ghost" href="#sample-swing">Try a sample roster</a>' +
               (accountSupported && !accountSession ? '<a class="btn btn-ghost" href="./api/account/google">Sign in with Google</a>' : '') +
               '<button type="button" class="btn btn-ghost" id="onb-skip">Skip setup for now</button></div>' +
-            '<p class="sub-txt"><a href="./privacy.html?v=49" target="_blank" rel="noopener">Privacy policy</a></p>' +
+            '<p class="sub-txt"><a href="./privacy.html?v=52" target="_blank" rel="noopener">Privacy policy</a></p>' +
           '</section></div>';
         }
 
@@ -3122,7 +3122,7 @@
             '</div><div class="field"><label for="first-work-day">First day of your rotation</label><input id="first-work-day" name="start" type="date" value="' + monday + '" required></div>' +
             '<p class="sub-txt">Starts with a Monday–Friday work week. Change the days or start date to match your roster.</p>' : '') +
           '<p class="sub-txt" id="work-setup-error" role="status"></p>' +
-          (onboarding ? '<p class="sub-txt"><a href="./privacy.html?v=49" target="_blank" rel="noopener">Privacy policy</a></p>' : '') +
+          (onboarding ? '<p class="sub-txt"><a href="./privacy.html?v=52" target="_blank" rel="noopener">Privacy policy</a></p>' : '') +
           '<button type="submit" class="btn btn-primary">Save work setup</button></form>');
       }
 
@@ -3787,13 +3787,11 @@
           '</div>';
       }
 
+      var openAccountSettings = false;
       function viewSettings() {
         return (
-          viewAccount() +
-          '<div class="tile span-12"><div class="tile-head"><h2>Work setup</h2><button class="btn btn-secondary btn-sm" id="edit-shift-times" type="button">Change setup</button></div>' +
-            '<p class="sub-txt">' + (isResidential() ? "Residential / local" : "FIFO") + '</p></div>' +
           '<details class="tile span-12 roster-settings" id="customisation-settings"' + (document.getElementById("customisation-settings")?.open ? ' open' : '') + '>' +
-            '<summary>Customisations</summary><fieldset class="roster-settings-body"><legend>Show on Today</legend>' +
+            '<summary>Today screen</summary><fieldset class="roster-settings-body"><legend>Show on Today</legend>' +
             '<p class="sub-txt">Choose the sections you want on your front page.</p><div class="chips" id="today-choices"></div></fieldset></details>' +
           '<details class="tile span-12 roster-settings" id="appearance-settings"' + (document.getElementById("appearance-settings")?.open ? ' open' : '') + '>' +
             '<summary>Appearance · ' + esc((ALL_THEMES.find(function(x){return x.id===(state.theme||"oled");})||{n:"Stealth OLED"}).n) + '</summary><div class="roster-settings-body">' +
@@ -3801,6 +3799,11 @@
             '<div class="tile-kicker">DARK THEMES</div>' + renderThemeGrid("Dark") +
             '<div class="tile-kicker" style="margin-top:0.25rem;">LIGHT THEMES</div>' + renderThemeGrid("Light") +
           '</div></details>' +
+          '<details class="tile span-12 roster-settings" id="general-settings"' + (document.getElementById("general-settings")?.open || openAccountSettings ? ' open' : '') + '>' +
+            '<summary>Settings</summary><div class="roster-settings-body">' +
+          viewAccount() +
+          '<div class="tile span-12"><div class="tile-head"><h2>Work setup</h2><button class="btn btn-secondary btn-sm" id="edit-shift-times" type="button">Change setup</button></div>' +
+            '<p class="sub-txt">' + (isResidential() ? "Residential / local" : "FIFO") + '</p></div>' +
           (!isResidential() ? '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Site &amp; airports</h2></div>' +
             '<div class="grid-3">' +
@@ -3834,13 +3837,13 @@
           '</div>' +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Privacy &amp; deletion</h2></div>' +
-            '<p class="sub-txt"><a href="./privacy.html?v=49" target="_blank" rel="noopener">Privacy policy</a></p>' +
+            '<p class="sub-txt"><a href="./privacy.html?v=52" target="_blank" rel="noopener">Privacy policy</a></p>' +
             (deleteConfirmOpen ?
               '<p class="sub-txt" role="alert"><strong>Delete everything?</strong> This permanently deletes your cloud copy (roster, flights, pay settings, checklist), any Gmail/Outlook connection, your alert subscription and your link code' + (accountSession ? ', and your account sync data' : '') + ', then clears this device. It can’t be undone.</p>' +
               '<div class="chips"><button type="button" class="btn btn-danger btn-sm" id="delete-confirm">Yes, delete everything</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="delete-cancel">Cancel</button></div>' :
               '<button type="button" class="btn btn-danger btn-sm" id="delete-account">Delete my account and data</button>') +
-          '</div>'
+          '</div></div></details>'
         );
       }
 
@@ -3914,6 +3917,7 @@
         else if (state.tab === "R&R") root.innerHTML = viewRR();
         else {
           root.innerHTML = viewSettings();
+          openAccountSettings = false;
           SwingToday.settings(root.querySelector("#today-choices"), state, save);
         }
         renderRecordedHours();
@@ -4287,6 +4291,7 @@
           if (state.tab === "Roster" || state.tab === "Flights") refreshDeviceFlights();
           var field = tb.dataset.focus && document.getElementById(tb.dataset.focus);
           if (field) {
+            if (field.closest("details")) field.closest("details").open = true;
             if (field.matches("summary")) field.parentElement.open = true;
             field.scrollIntoView({ block: "center" });
             field.focus({ preventScroll: true });
@@ -5223,6 +5228,7 @@
         if (qTab === "Flights" || qGrab || qNum) { state.tab = "Flights"; state.setupDone = true; }
         if (qGrab || qNum || qDate) _pendingGrab = { grab: qGrab || "", num: qNum || "", date: qDate || "" };
         if (accountResult) {
+          openAccountSettings = true;
           state.tab = "Settings";
           if (accountResult === "failed") accountNotice = "Sign-in didn’t complete. Try again when you’re ready.";
         }
@@ -5252,7 +5258,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=51", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=52", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
