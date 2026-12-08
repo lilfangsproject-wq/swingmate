@@ -3344,7 +3344,7 @@
         return (
           '<div class="tile span-12">' +
             '<div class="tile-head">' +
-              '<h2>Pay estimate</h2>' +
+              '<h2>Expected pay</h2>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="toggle-hide-pay">' + (state.pay.hidePay ? 'Show pay' : 'Hide pay') + '</button>' +
             '</div>' +
             (!state.pay.hidePay ? (
@@ -3356,7 +3356,7 @@
                 '<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain" hidden></div>' +
               '<p class="sub-txt" id="payslip-status" role="status"></p>' +
               '<p class="sub-txt" style="font-size:0.75rem;color:var(--muted);">General information only, not tax or financial advice. Estimates use ' + TAX_YEAR_LABEL + ' resident rates and can differ from your payslip or tax return. Check with the ATO or a registered tax agent.</p>' +
-              '<div class="grid-3">' +
+              '<div class="grid-3" id="pay-estimate-summary" role="group" aria-label="Expected pay summary" tabindex="-1">' +
                 '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">EST. TAKE-HOME / YR</span><div class="stat-num" id="m-yr-net" style="color:var(--green);">' + fmtMoney(pay.yrNet) + '</div><span class="sub-txt">Incl. 2% Medicare</span></div>' +
@@ -3593,6 +3593,40 @@
         superRate: { label: "Super rate (%)", min: 0.01, max: 30 }
       };
 
+      function payslipPayDraft(form) {
+        var key = form.dataset.payslipRate;
+        var amount = form.elements.amount.valueAsNumber;
+        if (!(amount >= 0.01 && amount <= 10000000)) return { error: "Enter a valid pay rate to see the estimate." };
+        var updates = { mode: PAYSLIP_RATES[key].mode, [key]: amount };
+        if (key !== "hourlyRate") return { updates: updates };
+
+        Object.entries(PAYSLIP_SETTINGS).forEach(function ([field, range]) {
+          var value = form.elements[field].valueAsNumber;
+          if (Number.isFinite(value) && value >= range.min && value <= range.max) updates[field] = value;
+        });
+        var hasHours = Object.hasOwn(updates, "regularHoursPerDay") || Object.hasOwn(updates, "overtimeHoursPerDay");
+        var regular = updates.regularHoursPerDay ?? state.pay.regularHoursPerDay;
+        var overtime = updates.overtimeHoursPerDay ?? state.pay.overtimeHoursPerDay;
+        if (hasHours && Number(regular) + Number(overtime) > 24) {
+          return { error: "Regular and overtime hours together can’t exceed 24 hours per shift." };
+        }
+        if (Object.hasOwn(updates, "nightUplift")) updates.nightUpliftMode = "flat";
+        return { updates: updates };
+      }
+
+      function updatePayslipForecast(form) {
+        var preview = form.querySelector(".slip-forecast");
+        var draft = payslipPayDraft(form);
+        var invalid = Array.from(form.elements).some(function (field) { return field.willValidate && !field.validity.valid; });
+        form.querySelector('[type="submit"]').disabled = invalid || !!draft.error;
+        if (invalid || draft.error) {
+          preview.textContent = draft.error || "Check the highlighted values to see your updated estimate.";
+          return;
+        }
+        var pay = calcPay(Object.assign({}, state.pay, draft.updates));
+        preview.textContent = fmtMoney(pay.swingGross) + " gross per swing · " + fmtMoney(pay.swingNet) + " estimated take-home per swing.";
+      }
+
       function payslipRosterCounts(period) {
         if (!period || !state.setupDone || !isCalendarDate(state.roster.startDate) ||
             period.to > todayISO() || period.to >= addDays(period.from, 62)) return {};
@@ -3651,6 +3685,8 @@
             if (totals.overtime) setValue("overtimeHoursPerDay", tooManyHours ? NaN : overtime);
           }
           if (totals.night) setValue("nightUplift", invalidNightCount ? NaN : totals.night.pay / nights);
+          fields.slipShifts?.setCustomValidity(tooManyHours ? "That would be more than 24 hours per shift. Check the shift count." : "");
+          fields.slipNights?.setCustomValidity(invalidNightCount ? "Night shifts can’t exceed the total shifts worked." : "");
           var status = form.querySelector("#slip-hours-status");
           if (status) status.textContent = invalidNightCount ? "Night shifts can’t exceed the total shifts worked." :
             tooManyHours ? "Check the shift count: that would be more than 24 hours per shift." : "";
@@ -3672,7 +3708,7 @@
         var status = document.getElementById("payslip-status");
         status.textContent = "Reading your payslip… The first photo scan can take a moment.";
         try {
-          var reader = await import("./payslip.mjs?v=36");
+          var reader = await import("./payslip.mjs?v=37");
           var result = await reader.readPayslipDocument(file, function (progress) {
             status.textContent = "Reading your payslip… " + Math.round(progress * 100) + "%";
           });
@@ -3682,28 +3718,33 @@
           var dollars = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
           var forms = Object.keys(PAYSLIP_RATES).filter(function (key) { return figures[key]; }).map(function (key) {
             return '<form class="field" data-payslip-rate="' + key + '">' +
+              '<div class="field row-item" style="align-items:stretch;"><h3 class="tile-kicker">Expected pay after this update</h3>' +
+                '<strong class="slip-forecast" role="status"></strong></div>' +
               '<label for="slip-' + key + '">' + PAYSLIP_RATES[key].label + '</label>' +
               '<input id="slip-' + key + '" name="amount" type="number" min="0.01" max="10000000" step="any" inputmode="decimal" value="' + figures[key] + '" required>' +
               (key === "hourlyRate" ? payslipSettingsFields(result) : '') +
               '<p class="sub-txt slip-save-error" role="status"></p>' +
-              '<button type="submit" class="btn btn-primary btn-sm">' + (key === "hourlyRate" ?
-                "Apply pay settings" : "Use " + PAYSLIP_RATES[key].label.split(" ($)")[0].toLowerCase()) + '</button></form>';
+              '<button type="submit" class="btn btn-primary btn-sm">Update expected pay</button></form>';
           }).join("");
           openModal(
             '<div class="tile-head"><h2 id="payslip-review-title" tabindex="-1">Review payslip</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
             (result.period ? '<p class="sub-txt">Pay period: ' + fmtDate(result.period.from) + ' to ' + fmtDate(result.period.to) + '</p>' : '') +
             (figures.gross ? '<p class="sub-txt">Gross pay on slip: ' + dollars.format(figures.gross) + '</p>' : '') +
             (figures.net ? '<p class="sub-txt">Take-home pay on slip: ' + dollars.format(figures.net) + '</p>' : '') +
-            (figures.gross || result.period ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + (figures.gross || "") +
-              '" data-period-from="' + (result.period?.from || "") + '" data-period-to="' + (result.period?.to || "") +
-              '">' + (result.period ? "Use payslip in Pay check" : "Use gross in Pay check") + '</button>' : '') +
-            (forms ? '<p class="sub-txt">Check the suggested values before applying them. Blank fields keep their current settings.</p>' + forms :
+            (forms ? '<p class="sub-txt">Review the autofilled settings and forecast. Blank fields keep their current settings.</p>' + forms :
               '<p class="sub-txt">' + (result.hasText ? "I found text, but couldn’t identify a pay rate. Try a close-up of the earnings table, or enter your rate manually." :
                 "I couldn’t read any text. Try a sharp screenshot or a straight, well-lit photo.") + '</p>' +
-              '<button type="button" class="btn btn-secondary" data-manual-pay>Enter rate manually</button>')
+              '<button type="button" class="btn btn-secondary" data-manual-pay>Enter rate manually</button>') +
+            (figures.gross || result.period ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + (figures.gross || "") +
+              '" data-period-from="' + (result.period?.from || "") + '" data-period-to="' + (result.period?.to || "") +
+              '">' + (result.period ? "Use payslip in Pay check" : "Use gross in Pay check") + '</button>' : '')
           );
           var hourlyForm = modalBody.querySelector('[data-payslip-rate="hourlyRate"]');
           if (hourlyForm) bindPayslipSettings(hourlyForm, result.totals);
+          modalBody.querySelectorAll("[data-payslip-rate]").forEach(function (form) {
+            form.addEventListener("input", function () { updatePayslipForecast(form); });
+            updatePayslipForecast(form);
+          });
           document.getElementById("payslip-review-title").focus();
         } catch (error) {
           status.textContent = /^(Choose a|This photo format)/.test(error.message) ? error.message : !navigator.onLine ?
@@ -4511,25 +4552,17 @@
         var rateKey = e.target.dataset.payslipRate;
         if (rateKey && Object.hasOwn(PAYSLIP_RATES, rateKey)) {
           e.preventDefault();
-          var amount = e.target.elements.amount.valueAsNumber;
-          if (!(amount > 0 && amount <= 10000000)) return;
-          var updates = { mode: PAYSLIP_RATES[rateKey].mode, [rateKey]: amount };
-          if (rateKey === "hourlyRate") {
-            Object.entries(PAYSLIP_SETTINGS).forEach(function ([key, range]) {
-              var value = e.target.elements[key].valueAsNumber;
-              if (Number.isFinite(value) && value >= range.min && value <= range.max) updates[key] = value;
-            });
-            var hasHours = Object.hasOwn(updates, "regularHoursPerDay") || Object.hasOwn(updates, "overtimeHoursPerDay");
-            var regularHours = updates.regularHoursPerDay ?? state.pay.regularHoursPerDay;
-            var overtimeHours = updates.overtimeHoursPerDay ?? state.pay.overtimeHoursPerDay;
-            if (hasHours && Number(regularHours) + Number(overtimeHours) > 24) {
-              e.target.querySelector(".slip-save-error").textContent = "Regular and overtime hours together can’t exceed 24 hours per shift.";
-              return;
-            }
-            if (Object.hasOwn(updates, "nightUplift")) updates.nightUpliftMode = "flat";
+          var draft = payslipPayDraft(e.target);
+          if (!e.target.reportValidity() || !draft.updates) {
+            e.target.querySelector(".slip-save-error").textContent = draft.error || "";
+            return;
           }
-          Object.assign(state.pay, updates);
-          save(); closeModal(); render(); toast("Pay settings updated");
+          Object.assign(state.pay, draft.updates);
+          save(); closeModal(); render();
+          var estimate = document.getElementById("pay-estimate-summary");
+          estimate?.focus({ preventScroll: true });
+          estimate?.scrollIntoView({ block: "center" });
+          toast("Expected pay updated");
           return;
         }
         if (e.target.id === "setup-form") {
@@ -4765,7 +4798,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=36", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=37", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
