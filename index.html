@@ -1375,7 +1375,10 @@
         var added = mergeImportedFlights(flights);
         if (onboarding) {
           state.roster.workMode = "fifo";
+          state.roster.flightRosterMode = state.ui.onbEarlyFlyIn ? "next-day" : "same-day";
           autoConfigureFromFlights(flights);
+          alignRosterToFlights();
+          state.ui.showSetupGuide = true;
         }
         state.setupDone = true;
         var first = nextUpcomingFlight(flights, Date.now()) || flights.slice().sort(function (a, b) {
@@ -1393,11 +1396,11 @@
           "These flights are already on your roster");
       }
 
-      async function importBookingText(text) {
+      async function importBookingText(text, onboarding = false) {
         var originalState = state;
         try {
           var parser = await import("./flight-import.mjs?v=44");
-          if (state === originalState) finishFlightImport(parser.extractFlightsFromText(text), false);
+          if (state === originalState) finishFlightImport(parser.extractFlightsFromText(text), onboarding);
         } catch (_) {
           if (state === originalState) toast("Couldn’t open the booking file. Try again while online.");
         }
@@ -1471,7 +1474,7 @@
           context.fillStyle = "#fff";
           context.fillRect(0, 0, canvas.width, canvas.height);
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          var modules = await Promise.all([import("./payslip.mjs?v=44"), import("./flight-import.mjs?v=44")]);
+          var modules = await Promise.all([import("./payslip.mjs?v=46"), import("./flight-import.mjs?v=44")]);
           if (!active()) return;
           var text = await modules[0].scanScreenshotText(canvas);
           if (active()) review(modules[1].readFlightScreenshotText(text, todayISO()));
@@ -2640,7 +2643,7 @@
       function showFlightModal() {
         openModal(
           '<div class="tile-head"><h2>Add a flight</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
-          '<p class="sub-txt">For a Qantas app booking, open the flight details and take a screenshot with the date, airports and flight number visible.</p>' +
+          '<p class="sub-txt">For a Qantas app booking, open the flight details and take a screenshot with the date, airports and flight number visible. Have a reference? <a href="https://www.qantas.com/en-au/manage-booking" target="_blank" rel="noopener">Find that booking on Qantas</a>.</p>' +
           '<div class="flight-actions">' +
             '<button type="button" class="btn btn-primary" data-booking-picker="ss-in">Choose screenshot</button><input id="ss-in" type="file" accept="image/*" hidden>' +
             '<button type="button" class="btn btn-secondary" data-booking-picker="eml-in">Choose booking file</button><input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden>' +
@@ -2918,19 +2921,28 @@
           { l: "4/2", sub: "28 on / 14 off", on: 28, off: 14 },
           { l: "7/7", sub: "7 on / 7 off", on: 7, off: 7 }
         ];
+        if (step === 2) {
+          return '<div class="onb-wrap"><section class="tile hero"><div class="eyebrow">FIFO setup</div><h2>Start with a booking</h2>' +
+            '<p class="sub-txt">Open the full itinerary in Qantas and import it once. Each readable dated flight goes on your calendar.</p>' +
+            '<a class="btn btn-secondary" href="https://www.qantas.com/en-au/manage-booking" target="_blank" rel="noopener">Open Qantas Manage Booking</a>' +
+            '<p class="sub-txt">Enter your reference and surname on Qantas. One reference covers that booking only. To see separately booked trips, check My Trips in your Qantas account.</p>' +
+            '<div class="flight-actions"><button type="button" class="btn btn-primary" data-booking-picker="onb-shot-in">Choose screenshot</button>' +
+            '<input id="onb-shot-in" type="file" accept="image/*" hidden><button type="button" class="btn btn-secondary" data-booking-picker="onb-booking-file">Choose booking file</button>' +
+            '<input id="onb-booking-file" type="file" accept=".ics,.eml,text/calendar,message/rfc822" hidden></div>' +
+            '<label class="row-item"><span>I fly in the day before I start work</span><input id="onb-early-fly-in" type="checkbox"' +
+            (state.ui.onbEarlyFlyIn ? ' checked' : '') + '></label>' +
+            '<details class="secondary-options"><summary>Import from booking emails instead</summary><div class="flight-actions">' +
+            '<button type="button" class="btn btn-secondary" id="onb-connect-ms">Connect Outlook</button><button type="button" class="btn btn-secondary" id="onb-connect-google">Connect Gmail</button></div></details>' +
+            '<button class="btn btn-secondary" type="button" data-onb-go="3">Set up my roster manually</button>' +
+            '<button class="btn btn-ghost" type="button" data-onb-go="1">Back</button></section></div>';
+        }
         if (step < 3) {
           return '<div class="onb-wrap"><section class="tile hero" style="padding:1.5rem;gap:1rem;">' +
             '<div class="welcome-brand"><img src="./icon-192.png?v=41" alt="" width="58" height="58"><div><div class="eyebrow">SwingMate</div><h2>Work days, days off and pay</h2></div></div>' +
             '<p class="sub-txt">' + (accountSession ? "You’re signed in. " : "") +
-              'Start with your roster. You can add flights and pay details whenever you’re ready.</p>' +
+              'Choose how you work. Start with a payslip for local shifts or a booking for FIFO.</p>' +
             '<div class="action-stack"><button type="button" class="btn btn-primary" id="setup-residential">I work locally</button>' +
-              '<button type="button" class="btn btn-secondary" data-onb-go="3">I fly to work (FIFO)</button></div>' +
-            '<details class="secondary-options"><summary>Import an existing FIFO booking</summary><div class="action-stack">' +
-              '<p class="sub-txt">Connect your inbox to import supported bookings, or choose a flight screenshot.</p>' +
-              '<button type="button" class="btn btn-secondary" id="onb-connect-google">Connect Gmail</button>' +
-              '<button type="button" class="btn btn-secondary" id="onb-connect-ms">Connect Outlook</button>' +
-              '<label class="btn btn-secondary">Upload a flight screenshot<input id="onb-shot-in" type="file" accept="image/*" hidden></label>' +
-              '</div></details>' +
+              '<button type="button" class="btn btn-secondary" data-onb-go="2">I fly to work (FIFO)</button></div>' +
             '<div class="chips"><a class="btn btn-ghost" href="#sample-swing">Try a sample roster</a>' +
               (accountSupported && !accountSession ? '<a class="btn btn-ghost" href="./api/account/google">Sign in with Google</a>' : '') +
               '<button type="button" class="btn btn-ghost" id="onb-skip">Skip setup for now</button></div>' +
@@ -3065,7 +3077,12 @@
         var monday = addDays(todayISO(), -((new Date().getDay() + 6) % 7));
         openModal('<div class="tile-head"><h2>' + (onboarding ? "Set up your work roster" : "Work setup and shift times") + '</h2>' +
           '<button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
-          '<form class="field" id="work-setup-form" data-new="' + onboarding + '">' + workModeFields(mode) +
+          '<form class="field" id="work-setup-form" data-new="' + onboarding + '">' +
+          (onboarding && mode === "residential" ? '<section class="action-stack"><h3>Start with a payslip</h3>' +
+            '<p class="sub-txt">Read your pay rate and any labelled roster pattern on this device, or enter your roster below.</p>' +
+            '<button type="button" class="btn btn-primary" data-booking-picker="setup-payslip">Upload payslip</button>' +
+            '<input type="file" id="setup-payslip" accept="image/*,.heic,.heif,.pdf,application/pdf,.txt,text/plain" hidden>' +
+            '<p class="sub-txt" id="setup-slip-status" role="status"></p><div id="setup-slip-rates"></div></section>' : '') + workModeFields(mode) +
           (onboarding ? '<div class="grid-2">' +
             '<div class="field"><label for="work-days">Days on</label><input id="work-days" name="on" type="number" min="1" max="90" value="5" required></div>' +
             '<div class="field"><label for="rest-days">Days off</label><input id="rest-days" name="off" type="number" min="1" max="90" value="2" required></div>' +
@@ -4012,13 +4029,59 @@
       }
 
       var payslipReading = false;
+      async function readSetupPayslip(input) {
+        var file = input.files[0], form = input.form;
+        if (!file) return;
+        var status = form.querySelector("#setup-slip-status");
+        var rates = form.querySelector("#setup-slip-rates");
+        var submit = form.querySelector('[type="submit"]');
+        var picker = form.querySelector('[data-booking-picker="setup-payslip"]');
+        picker.disabled = submit.disabled = true;
+        rates.replaceChildren();
+        for (var field of [form.elements.on, form.elements.off, form.elements.start]) {
+          if (field.dataset.fromSlip === field.value) field.value = field.defaultValue;
+          delete field.dataset.fromSlip;
+        }
+        submit.textContent = "Save work setup";
+        status.textContent = "Reading your payslip on this device…";
+        try {
+          var reader = await import("./payslip.mjs?v=46");
+          var result = await reader.readPayslipDocument(file);
+          if (!form.isConnected) return;
+          if (result.rosterPattern) {
+            form.elements.on.value = result.rosterPattern.on;
+            form.elements.off.value = result.rosterPattern.off;
+            form.elements.on.dataset.fromSlip = form.elements.on.value;
+            form.elements.off.dataset.fromSlip = form.elements.off.value;
+          }
+          if (result.rosterStart) {
+            form.elements.start.value = result.rosterStart;
+            form.elements.start.dataset.fromSlip = result.rosterStart;
+          }
+          var keys = Object.keys(PAYSLIP_RATES).filter(function (key) { return result.figures[key] > 0; });
+          if (keys.length) {
+            rates.innerHTML = '<div class="field"><label for="setup-slip-rate">Pay rate to save</label><select id="setup-slip-rate" name="slipRate">' +
+              keys.map(function (key) { return '<option value="' + key + '" data-amount="' + result.figures[key] + '">' + esc(PAYSLIP_RATES[key].label) + ' · ' + result.figures[key] + '</option>'; }).join("") +
+              '<option value="">Skip pay for now</option></select></div>';
+          }
+          status.textContent = (keys.length ? "Pay rate found. " : "No clear pay rate found. You can add pay later. ") +
+            (result.rosterPattern ? "Roster pattern filled in. " : "No repeating roster found. Check your days on and off below. ") +
+            (result.rosterStart ? "Rotation start filled in." : "Confirm your first work date.");
+          submit.textContent = keys.length ? "Save roster and pay settings" : "Save work setup";
+        } catch (_) {
+          status.textContent = "Couldn’t read this payslip. Try another file or enter your roster below.";
+        } finally {
+          picker.disabled = submit.disabled = false;
+          input.value = "";
+        }
+      }
       async function reviewPayslip(input, file) {
         if (payslipReading) { input.value = ""; return; }
         payslipReading = true;
         var status = document.getElementById("payslip-status");
         status.textContent = "Reading your payslip… The first photo scan can take a moment.";
         try {
-          var reader = await import("./payslip.mjs?v=44");
+          var reader = await import("./payslip.mjs?v=46");
           var result = await reader.readPayslipDocument(file, function (progress) {
             status.textContent = "Reading your payslip… " + Math.round(progress * 100) + "%";
           });
@@ -4374,6 +4437,8 @@
           return;
         }
         if (e.target.id === "onb-connect-ms") {
+          state.ui.setupFromInbox = true;
+          state.roster.workMode = "fifo";
           state.setupDone = true;
           state.tab = "Flights";
           save();
@@ -4381,6 +4446,8 @@
           return;
         }
         if (e.target.id === "onb-connect-google") {
+          state.ui.setupFromInbox = true;
+          state.roster.workMode = "fifo";
           state.setupDone = true;
           state.tab = "Flights";
           save();
@@ -4730,6 +4797,7 @@
           save(); render();
           return;
         }
+        if (e.target.id === "setup-payslip") { readSetupPayslip(e.target); return; }
         if (e.target.id === "pay-slip" && e.target.files[0]) {
           reviewPayslip(e.target, e.target.files[0]);
           return;
@@ -4747,12 +4815,13 @@
           importBookingScreenshot(screenshot, e.target.id === "onb-shot-in" || e.target.dataset.onboarding === "true");
           return;
         }
-        if (e.target.id === "eml-in" && e.target.files[0]) {
+        if ((e.target.id === "eml-in" || e.target.id === "onb-booking-file") && e.target.files[0]) {
+          var onboardingBooking = e.target.id === "onb-booking-file";
           var bookingFile = e.target.files[0];
           e.target.value = "";
           var originalState = state;
           bookingFile.text().then(function (text) {
-            if (state === originalState) return importBookingText(text);
+            if (state === originalState) return importBookingText(text, onboardingBooking);
           }).catch(function () { toast("Couldn’t open the booking file"); });
           return;
         }
@@ -4811,6 +4880,11 @@
             state.roster.label = state.roster.onDays + "/" + state.roster.offDays;
             state.roster.startDate = values.get("start");
             state.roster.customBlocks = [];
+            var rateOption = form.elements.slipRate?.selectedOptions[0];
+            if (rateOption && Object.hasOwn(PAYSLIP_RATES, rateOption.value)) {
+              state.pay.mode = PAYSLIP_RATES[rateOption.value].mode;
+              state.pay[rateOption.value] = Number(rateOption.dataset.amount);
+            }
             finishRosterSetup();
             return;
           }
@@ -5114,7 +5188,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=45", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=46", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
@@ -5186,6 +5260,12 @@
           .then(function (data) {
             if (state.syncCode !== code || accountProfile?.id !== profileId || !Array.isArray(data?.flights)) return null;
             lastFlightCheck = { code: code, time: Date.now() };
+            if (state.ui.setupFromInbox && state.roster.workMode === "fifo" && data.flights.some(function (f) { return isCalendarDate(f?.departureDate); })) {
+              delete state.ui.setupFromInbox;
+              var previous = state.flights.length;
+              finishFlightImport(data.flights.filter(Boolean), true);
+              return { added: state.flights.length - previous, inboxes: data.inboxes };
+            }
             var added = mergeImportedFlights(data.flights);
             if (added.length) { save(); render(); tryOpenPendingGrab(); }
             return { added: added.length, inboxes: data.inboxes };

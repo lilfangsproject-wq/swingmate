@@ -44,6 +44,17 @@ function extractPayslip(text) {
   const lines = String(text).split(/\r?\n/).map(line =>
     line.trim().replace(/[|¦]/g, " ").replace(/\s+/g, " ")
   ).filter(Boolean);
+  // A pay period or a total number of hours does not establish a repeating roster.
+  const patterns = new Map();
+  const startDates = new Set();
+  for (const line of lines) {
+    const cycle = /^(?:roster|rotation|shift pattern)(?: pattern)?\s*[:=-]\s*(\d{1,2})\s*(?:days?\s*)?on\s*[,/-]?\s*(\d{1,2})\s*(?:days?\s*)?off\.?$/i.exec(line);
+    if (cycle && +cycle[1] > 0 && +cycle[1] <= 90 && +cycle[2] > 0 && +cycle[2] <= 90) {
+      patterns.set(`${+cycle[1]}/${+cycle[2]}`, { on: +cycle[1], off: +cycle[2] });
+    }
+    const start = /^(?:rotation start|roster start|first day of rotation)(?: date)?\s*[:=-]\s*(\d{1,2}[/.-]\d{1,2}[/.-]20\d{2})$/i.exec(line);
+    if (start && payslipDate(start[1])) startDates.add(payslipDate(start[1]));
+  }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const periodLabel = /^pay(?:roll)? period\b\s*:?\s*/i.exec(line);
@@ -99,6 +110,8 @@ function extractPayslip(text) {
     }), { hours: 0, pay: 0, unroundedPay: 0 });
   }
   return {
+    rosterPattern: patterns.size === 1 ? patterns.values().next().value : null,
+    rosterStart: startDates.size === 1 ? startDates.values().next().value : "",
     figures, totals, period: periods.size === 1 ? periods.values().next().value : undefined,
     dailyAllowance: allowances.size === 1 ? allowances.values().next().value : undefined,
     superRate: superRates.size === 1 ? superRates.values().next().value : undefined
