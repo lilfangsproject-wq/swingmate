@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
   <rect width="192" height="192" fill="#0B0F19"/>
-  <!-- Central circle -->
-  <circle cx="96" cy="96" r="48" fill="none" stroke="#3A4257" stroke-width="2"/>
-  <!-- 8 segments representing 8-on/8-off roster cycle -->
-  <g transform="translate(96,96)">
-    <g fill="#006D7A">
-      <path d="M0,-50 A50,50 0 0,1 -30.9,-16.9 L-30.9,16.9 Z" />
-      <path d="M0,-50 A50,50 0 0,1 -16.9,30.9 L16.9,30.9 Z" />
-      <path d="M0,-50 A50,50 0 0,1 16.9,30.9 L30.9,16.9 Z" />
-      <path d="M0,-50 A50,50 0 0,1 30.9,-16.9 L30.9,16.9 Z" />
-    </g>
-    <g fill="#FFB90E" transform="rotate(45)">
-      <path d="M0,-50 A50,50 0 0,1 -30.9,-16.9 L-30.9,16.9 Z" />
-      <path d="M0,-50 A50,50 0 0,1 -16.9,30.9 L16.9,30.9 Z" />
-      <path d="M0,-50 A50,50 0 0,1 16.9,30.9 L30.9,16.9 Z" />
-      <path d="M0,-50 A50,50 0 0,1 30.9,-16.9 L30.9,16.9 Z" />
-    </g>
+  <!-- Left teal half (work days) -->
+  <rect x="0" y="0" width="96" height="192" fill="#006D7A"/>
+  <!-- Right amber half (days off) -->
+  <rect x="96" y="0" width="96" height="192" fill="#FFB90E"/>
+  <!-- Central sun/moon indicator -->
+  <circle cx="96" cy="96" r="24" fill="none" stroke="#E6E9EF" stroke-width="2"/>
+  <!-- Sun rays (amber) -->
+  <g fill="#FFB90E">
+    <path d="M128 96 L152 96 M128 96 L136 72 M128 96 L136 120"/>
+    <path d="M96 128 L96 152 M128 128 M120 128"/>
+    <path d="M64 96 L32 96 M64 96 L48 72 M64 96 L48 120"/>
+    <path d="M96 64 L96 32 M128 64 M120 64"/>
+  </g>
+  <!-- Moon crescent (teal) -->
+  <g fill="#006D7A">
+    <path d="M96 72 A24 24 0 0 1 72 96 L96 120 Z"/>
   </g>
 </svg>
