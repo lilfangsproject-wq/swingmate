@@ -1,5 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
   <rect width="192" height="192" fill="#0B0F19"/>
-  <path d="M105.07,38.71 A58,58 0 0 1 105.07,153.29" fill="none" stroke="#FFB90E" stroke-width="20" stroke-linecap="butt"/>
-  <path d="M86.93,153.29 A58,58 0 0 1 86.93,38.71" fill="none" stroke="#006D7A" stroke-width="20" stroke-linecap="butt"/>
+  <!-- Central circle -->
+  <circle cx="96" cy="96" r="48" fill="none" stroke="#3A4257" stroke-width="2"/>
+  <!-- 8 segments representing 8-on/8-off roster cycle -->
+  <g transform="translate(96,96)">
+    <g fill="#006D7A">
+      <path d="M0,-50 A50,50 0 0,1 -30.9,-16.9 L-30.9,16.9 Z" />
+      <path d="M0,-50 A50,50 0 0,1 -16.9,30.9 L16.9,30.9 Z" />
+      <path d="M0,-50 A50,50 0 0,1 16.9,30.9 L30.9,16.9 Z" />
+      <path d="M0,-50 A50,50 0 0,1 30.9,-16.9 L30.9,16.9 Z" />
+    </g>
+    <g fill="#FFB90E" transform="rotate(45)">
+      <path d="M0,-50 A50,50 0 0,1 -30.9,-16.9 L-30.9,16.9 Z" />
+      <path d="M0,-50 A50,50 0 0,1 -16.9,30.9 L16.9,30.9 Z" />
+      <path d="M0,-50 A50,50 0 0,1 16.9,30.9 L30.9,16.9 Z" />
+      <path d="M0,-50 A50,50 0 0,1 30.9,-16.9 L30.9,16.9 Z" />
+    </g>
+  </g>
 </svg>
