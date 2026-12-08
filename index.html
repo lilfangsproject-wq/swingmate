@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SwingMate">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=5">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=5">
+  <link rel="manifest" href="./manifest.json?v=6">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=6">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=6">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -415,10 +415,11 @@
     .btn-sm { min-height: 48px; padding: 0.55rem 0.9rem; font-size: 0.84rem; border-radius: 0.75rem; }
 
     /* Seat picker */
-    .seat-picker { display: grid; gap: 0.7rem; margin-top: 0.7rem; }
+    .seat-picker { display: grid; gap: 0.7rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: 0.9rem; }
     .seat-picker-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
     .seat-picker-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
-    .seat-picker-side .btn { padding: 0.25rem; min-width: 44px; }
+    .seat-picker-side .btn { flex-direction: column; gap: 0.1rem; padding: 0.25rem; min-width: 44px; }
+    .seat-picker-side small { font-size: 0.65rem; font-weight: 600; }
     .seat-picker-side .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-strong); color: var(--accent-text); }
     .seat-picker-side .btn:disabled { opacity: 0.55; cursor: default; }
     .seat-picker .seat-picker-result { color: var(--text); font-weight: 700; }
@@ -456,7 +457,7 @@
     }
     textarea { min-height: 4.8rem; resize: vertical; }
 
-    /* Prevent focus zoom in Safari, including on iPhones in landscape. */
+    /* Keep Safari from zooming editable controls, including on iPhones in landscape. */
     @media (any-pointer: coarse) {
       html { touch-action: manipulation; }
       input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
@@ -638,7 +639,9 @@
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
       z-index: 250;
-      white-space: nowrap;
+      width: max-content;
+      max-width: calc(100% - 2rem);
+      text-align: center;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -672,6 +675,7 @@
         padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
         z-index: 100;
       }
+      .mob-nav.local-nav { grid-template-columns: repeat(5, 1fr); }
       .m-btn {
         display: flex;
         flex-direction: column;
@@ -906,7 +910,7 @@
     <aside>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-<img src="./icon-192.png?v=5" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
+<img src="./icon-192.png?v=6" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
         </div>
         <div>
           <div class="brand-name">SwingMate</div>
@@ -980,6 +984,8 @@
       "use strict";
 
       var STORAGE_KEY = "swingmate_v3_fresh";
+      var ACCOUNT_KEY = "swingmate_account_v1";
+      var RIDE_HOME_KEY = "swingmate_ride_home_v1";
       var LOCAL_SURNAME_KEY = "swingmate_surname_v1";
 
       function getLocalSurname() {
@@ -1059,24 +1065,25 @@
       }
 
       function seatPickerMarkup(preference) {
+        var positions = { A: "Window", B: "Middle", C: "Aisle", D: "Aisle", E: "Middle", F: "Window" };
         var sides = ["ABC", "DEF"].map(function (letters) {
           return '<div class="seat-picker-side" role="group" aria-label="Seats ' + letters.split("").join(", ") + '">' +
             letters.split("").map(function (letter) {
-              return '<button class="btn btn-secondary" type="button" data-seat-letter="' + letter + '" aria-pressed="false" disabled>' + letter + '</button>';
+              return '<button class="btn btn-secondary" type="button" data-seat-letter="' + letter + '" aria-pressed="false" disabled>' + letter + '<small>' + positions[letter] + '</small></button>';
             }).join("") +
           '</div>';
         }).join("");
 
-        return '<details class="faq-item"><summary><span>Pick a free seat</span></summary>' +
-          '<div class="seat-picker" id="sd-picker">' +
-            '<p class="sub-txt" id="sd-map-help">Use the airline’s ABC | DEF seat map. Enter a row, then tap each seat the airline shows as free and available. Repeat for other rows.</p>' +
+        return '<section class="seat-picker" id="sd-picker" aria-labelledby="seat-picker-title">' +
+            '<h3 class="tile-kicker" id="seat-picker-title">Pick a free seat</h3>' +
+            '<p class="sub-txt" id="sd-map-help">On an ABC | DEF map, enter a row and tap the seats the airline shows as free. Repeat for another row.</p>' +
             '<div class="field"><label for="sd-row">Row number</label><input id="sd-row" inputmode="numeric" type="text" maxlength="3" placeholder="12" aria-describedby="sd-map-help"></div>' +
             '<div class="seat-picker-sides">' + sides + '</div>' +
-            '<div class="field"><label for="sd-available">Free seats added (or paste seat numbers)</label><textarea id="sd-available" maxlength="2000" placeholder="12A, 14C, 17F"></textarea></div>' +
+            '<p class="sub-txt" id="sd-seat-count"></p>' +
             (preference.zone === "Exit Row" ? '<div class="field"><label for="sd-exit">Exit row numbers marked on the map</label><input id="sd-exit" type="text" maxlength="80" placeholder="12, 13"></div>' : '') +
             '<p class="sub-txt seat-picker-result" id="sd-suggest-result" role="status"></p>' +
-          '</div>' +
-        '</details>';
+            '<details class="faq-item"><summary>Paste or edit seat numbers</summary><div class="field"><label for="sd-available">Free seats</label><textarea id="sd-available" maxlength="2000" placeholder="12A, 14C, 17F"></textarea></div></details>' +
+          '</section>';
       }
 
       function bindSeatPicker(preference) {
@@ -1089,6 +1096,8 @@
 
         function refresh() {
           var seats = seatTokens(available.value);
+          var count = new Set(seats.filter(function (seat) { return /^[1-9]\d{0,2}[A-F]$/.test(seat); })).size;
+          document.getElementById("sd-seat-count").textContent = count ? count + (count === 1 ? " free seat added" : " free seats added") : "No free seats added yet";
           var activeRow = row.value.trim();
           var validRow = /^[1-9]\d{0,2}$/.test(activeRow);
           buttons.forEach(function (button) {
@@ -1185,6 +1194,103 @@
         return FIFO_AIRPORTS[iata] || CITY_AIRPORTS[iata] || iata;
       }
 
+      function rideHome() {
+        try { return localStorage.getItem(RIDE_HOME_KEY) || ""; } catch (_) { return ""; }
+      }
+
+      function showAirportRide(flight) {
+        var inbound = flight.direction === "out";
+        var airport = String((inbound ? flight.destination : flight.origin) || "").trim().toUpperCase();
+        if (!/^[A-Z]{3}$/.test(airport)) { toast("Add the flight’s airport code first"); return; }
+        var airportLabel = airportName(airport);
+        var airportAddress = airportLabel === airport ? airport + " Airport" : airportLabel + " Airport (" + airport + ")";
+        var direction = inbound ? "home" : "airport";
+        openModal(
+          '<div class="tile-head"><h2>Airport ride</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+          '<form id="ride-home-form" class="field">' +
+            '<label for="ride-home">Home address (saved on this device)</label>' +
+            '<input id="ride-home" type="text" autocomplete="street-address" maxlength="250" value="' + esc(rideHome()) + '" placeholder="Street, suburb, postcode">' +
+            '<button type="submit" class="btn btn-secondary btn-sm">Save address</button><p id="ride-home-status" class="sub-txt" role="status"></p>' +
+          '</form>' +
+          '<div class="field"><label for="ride-direction">Trip</label><select id="ride-direction">' +
+            '<option value="airport">Home to airport</option><option value="home">Airport to home</option>' +
+          '</select></div>' +
+          '<p class="sub-txt" id="ride-route"></p>' +
+          '<p class="sub-txt">Check the terminal, pickup point and time in the ride app. Enter quotes for the same trip and pickup time.</p>' +
+          '<div class="grid-2">' +
+            '<div class="field"><a class="btn btn-primary" id="ride-uber" target="_blank" rel="noopener noreferrer">Check Uber</a>' +
+              '<label for="ride-uber-price">Uber quote (A$)</label><input type="number" min="0.01" max="9999.99" step="0.01" inputmode="decimal" id="ride-uber-price" placeholder="Enter quote"></div>' +
+            '<div class="field"><a class="btn btn-secondary" href="https://web.didiglobal.com/au/rider/" target="_blank" rel="noopener noreferrer">Open DiDi</a>' +
+              '<label for="ride-didi-price">DiDi quote (A$)</label><input type="number" min="0.01" max="9999.99" step="0.01" inputmode="decimal" id="ride-didi-price" placeholder="Enter quote"></div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" id="ride-copy">Copy route for DiDi</button>' +
+          '<p class="sub-txt" id="ride-result" role="status"></p>' +
+          '<p class="sub-txt">Prices can change. Review the fare and confirm in the provider’s app.</p>'
+        );
+        var homeInput = document.getElementById("ride-home");
+        var trip = document.getElementById("ride-direction");
+        var uber = document.getElementById("ride-uber");
+        var uberPrice = document.getElementById("ride-uber-price");
+        var didiPrice = document.getElementById("ride-didi-price");
+        var result = document.getElementById("ride-result");
+        var route = document.getElementById("ride-route");
+        var copy = document.getElementById("ride-copy");
+        trip.value = direction;
+
+        function endpoints() {
+          var home = homeInput.value.trim();
+          return trip.value === "home" ? [airportAddress, home] : [home, airportAddress];
+        }
+
+        function updateRoute() {
+          var [pickup, dropoff] = endpoints();
+          route.textContent = "Pickup: " + (pickup || "add home address") + " → Drop-off: " + (dropoff || "add home address");
+          var link = new URL("https://m.uber.com/looking");
+          if (pickup && dropoff) {
+            link.searchParams.set("pickup", JSON.stringify({ addressLine1: pickup }));
+            link.searchParams.set("drop[0]", JSON.stringify({ addressLine1: dropoff }));
+          }
+          uber.href = link.href;
+          copy.disabled = !pickup || !dropoff;
+          uberPrice.value = didiPrice.value = "";
+          compare();
+        }
+
+        function compare() {
+          var a = uberPrice.validity.valid ? Math.round(uberPrice.valueAsNumber * 100) : NaN;
+          var b = didiPrice.validity.valid ? Math.round(didiPrice.valueAsNumber * 100) : NaN;
+          var dollars = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", currencyDisplay: "code" });
+          result.textContent = !Number.isFinite(a) || !Number.isFinite(b) ? "Enter both quotes to compare." :
+            a === b ? "Same price for both quotes." :
+              (a < b ? "Uber" : "DiDi") + " is " + dollars.format(Math.abs(a - b) / 100) + " cheaper on these quotes.";
+        }
+
+        document.getElementById("ride-home-form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var home = homeInput.value.trim();
+          var status = document.getElementById("ride-home-status");
+          try {
+            if (home) localStorage.setItem(RIDE_HOME_KEY, home);
+            else localStorage.removeItem(RIDE_HOME_KEY);
+            status.textContent = home ? "Home address saved." : "Saved address removed.";
+          } catch (_) { status.textContent = "Couldn’t save the address on this device."; }
+        });
+        homeInput.addEventListener("input", updateRoute);
+        trip.addEventListener("change", updateRoute);
+        uberPrice.addEventListener("input", compare);
+        didiPrice.addEventListener("input", compare);
+        copy.addEventListener("click", function () {
+          var [pickup, dropoff] = endpoints();
+          copyText("Pickup: " + pickup + "\nDrop-off: " + dropoff, "Route copied");
+        });
+        updateRoute();
+      }
+
+      function airportRideButton(flight) {
+        if (!flight.id || !["in", "out"].includes(flight.direction)) return "";
+        return '<button type="button" class="btn btn-secondary btn-sm" data-airport-ride="' + esc(flight.id) + '">Airport ride</button>';
+      }
+
       function autoConfigureFromFlights(flights) {
         if (!Array.isArray(flights) || flights.length === 0) return false;
         var sorted = flights.slice().sort(function (a, b) { return (a.departureDate || "").localeCompare(b.departureDate || ""); });
@@ -1212,7 +1318,7 @@
 
       function alignRosterToFlights() {
         var roster = state.roster;
-        if (!["same-day", "next-day"].includes(roster.flightRosterMode)) return false;
+        if (roster.workMode === "residential" || !["same-day", "next-day"].includes(roster.flightRosterMode)) return false;
         var lead = roster.flightRosterMode === "next-day" ? 1 : 0;
         var today = todayISO();
         var cycle = getRosterCycleStats(roster).cyc;
@@ -1327,6 +1433,144 @@
       }
 
       var state = load();
+      var accountSupported = window.location.origin === "https://fifo.8368872.xyz";
+      var accountSession = null;
+      var accountProfile = null;
+      var accountConflict = null;
+      var accountWrite = null;
+      var accountNotice = "";
+      var accountFingerprint = "";
+      if (accountSupported) {
+        try {
+          var cachedAccount = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null");
+          if (cachedAccount && /^[a-f0-9]{64}$/.test(cachedAccount.id) && cachedAccount.state?.roster && Number.isSafeInteger(cachedAccount.revision)) {
+            activateAccount(cachedAccount.id, cachedAccount.revision, cachedAccount.state, cachedAccount.dirty, cachedAccount.tab, cachedAccount.ui);
+          }
+        } catch (_) {}
+      }
+
+      function portableState() {
+        return {
+          setupDone: state.setupDone, theme: state.theme, seatPref: state.seatPref, roster: state.roster, pay: state.pay,
+          flights: state.flights, expenses: state.expenses, checklist: state.checklist
+        };
+      }
+
+      function cacheAccount() {
+        try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(accountProfile)); } catch (_) {}
+      }
+
+      function activateAccount(id, revision, data, dirty, tab, ui) {
+        var guest = load();
+        var defaults = freshState();
+        state = Object.assign(defaults, data, {
+          tab: tab || "Today", ui: Object.assign(defaults.ui, ui || {}), syncCode: guest.syncCode,
+          seatPref: Object.assign({}, defaults.seatPref, data.seatPref || {}),
+          roster: Object.assign({}, defaults.roster, data.roster || {}),
+          pay: Object.assign({}, defaults.pay, data.pay || {})
+        });
+        accountProfile = { id: id, revision: revision, state: portableState(), dirty: !!dirty, tab: state.tab, ui: state.ui };
+        accountFingerprint = JSON.stringify(accountProfile.state);
+        cacheAccount();
+      }
+
+      function updateAccountView() {
+        if (appStarted && state.tab === "Settings" && !modalRoot.classList.contains("open") &&
+            !document.activeElement?.matches("input, select, textarea")) render();
+      }
+
+      async function refreshAccount() {
+        if (!accountSupported || !navigator.onLine || accountWrite) return;
+        try {
+          var response = await fetch("./api/account/state", { cache: "no-store" });
+          if (response.status === 401) {
+            accountSession = null;
+            updateAccountView();
+            return;
+          }
+          if (!response.ok) return;
+          var doc = await response.json();
+          if (!doc.signedIn || !doc.id) return;
+          accountSession = doc;
+          if (accountProfile && accountProfile.id !== doc.id) {
+            accountNotice = "This device has a different account’s offline copy. Sign back into that account to sync it.";
+          } else if (!accountProfile && doc.state) {
+            activateAccount(doc.id, doc.revision, doc.state, false, state.tab, state.ui);
+            if (appStarted) render();
+          } else if (accountProfile && doc.revision > accountProfile.revision) {
+            if (accountProfile.dirty) accountConflict = doc;
+            else if (doc.state) {
+              activateAccount(doc.id, doc.revision, doc.state, false, state.tab, state.ui);
+              if (appStarted) render();
+            }
+          } else if (accountProfile?.dirty && !accountConflict) pushStateSilent();
+          updateAccountView();
+        } catch (_) {}
+      }
+
+      async function writeAccount(preferredRevision) {
+        if (!accountProfile || !accountSession || accountProfile.id !== accountSession.id || !navigator.onLine) return false;
+        if (accountWrite) return accountWrite;
+        if (!accountProfile.dirty) return true;
+        if (accountConflict && preferredRevision == null) return false;
+        var profile = accountProfile;
+        var savedFingerprint = JSON.stringify(profile.state);
+        accountWrite = (async function () {
+          try {
+            var response = await fetch("./api/account/state", {
+              method: "PUT", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ revision: preferredRevision ?? profile.revision, state: profile.state })
+            });
+            if (response.status === 401) {
+              accountSession = null;
+              return false;
+            }
+            if (response.status === 409) {
+              accountConflict = await response.json();
+              return false;
+            }
+            if (!response.ok) {
+              accountNotice = "Couldn’t sync this device. Your changes are still saved here.";
+              return false;
+            }
+            profile.revision = (await response.json()).revision;
+            profile.dirty = JSON.stringify(profile.state) !== savedFingerprint;
+            accountConflict = null;
+            accountNotice = "";
+            cacheAccount();
+            return true;
+          } catch (_) {
+            accountNotice = "Couldn’t sync this device. Your changes are still saved here.";
+            return false;
+          } finally {
+            accountWrite = null;
+            updateAccountView();
+            if (profile.dirty && !accountConflict && !accountNotice && accountSession) pushStateSilent();
+          }
+        })();
+        return accountWrite;
+      }
+
+      async function signOutAccount() {
+        if (!navigator.onLine) { toast("Go online to sign out"); return; }
+        if (accountProfile?.dirty && (!await writeAccount() || accountProfile?.dirty)) {
+          toast("Sync or back up your changes before signing out");
+          return;
+        }
+        try {
+          var response = await fetch("./api/account/logout", { method: "POST" });
+          if (!response.ok) throw new Error();
+          clearTimeout(_syncTimer);
+          accountProfile = accountSession = accountConflict = null;
+          accountNotice = "";
+          try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+          state = load();
+          state.tab = "Settings";
+          render();
+          toast("Signed out on this device");
+        } catch (_) { toast("Couldn’t sign out — try again"); }
+      }
+
       var sampleSetupPattern = null;
       var authStatus = { google: false, microsoft: false, googleConfigured: true, microsoftConfigured: true };
       function refreshAuthStatus() {
@@ -1345,6 +1589,7 @@
       function pushStateNow() {
         if (!navigator.onLine || !state.syncCode) return Promise.resolve(false);
         clearTimeout(_syncTimer);
+        if (accountProfile) return writeAccount();
         return fetch("./api/state/" + encodeURIComponent(state.syncCode), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -1358,6 +1603,18 @@
       }
       function save(skipRemote) {
         if (alignRosterToFlights()) skipRemote = false;
+        if (accountProfile) {
+          var data = portableState();
+          var fingerprint = JSON.stringify(data);
+          if (!skipRemote && fingerprint !== accountFingerprint) accountProfile.dirty = true;
+          accountFingerprint = fingerprint;
+          accountProfile.state = data;
+          accountProfile.tab = state.tab;
+          accountProfile.ui = state.ui;
+          cacheAccount();
+          if (accountProfile.dirty && !skipRemote) pushStateSilent();
+          return;
+        }
         if (!skipRemote) state.updatedAt = Date.now();
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
         if (!skipRemote) pushStateSilent();
@@ -1915,6 +2172,20 @@
       function buildRosterICS() {
         var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//EN"];
         var stamp = "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+        if (isResidential()) {
+          var today = todayISO();
+          for (var day = 0; day < 90; day++) {
+            var date = addDays(today, day);
+            var shift = localShift(date);
+            if (!shift) continue;
+            var end = shift.end <= shift.start ? addDays(date, 1) : date;
+            lines.push("BEGIN:VEVENT", stamp, "UID:local-" + date + "@swingmate",
+              "DTSTART:" + date.replace(/-/g, "") + "T" + shift.start.replace(":", "") + "00",
+              "DTEND:" + end.replace(/-/g, "") + "T" + shift.end.replace(":", "") + "00",
+              "SUMMARY:" + (shift.night ? "Night shift" : "Work shift"), "END:VEVENT");
+          }
+          return lines.concat("END:VCALENDAR").join("\r\n");
+        }
         var blocks = Array.isArray(state.roster.customBlocks) && state.roster.customBlocks.length >= 2
           ? state.roster.customBlocks.filter(function (b) { return Number(b.days) > 0; })
           : null;
@@ -2169,6 +2440,7 @@
       }
 
       var ALL_THEMES = [
+        { id:"system", g:"Device", n:"Match this device", d:"Switches between light and dark automatically", sw:"linear-gradient(135deg,#e2e8f0 50%,#101520 50%)" },
         { id:"oled", g:"Dark", n:"Stealth OLED", d:"Pure black & emerald", sw:"linear-gradient(135deg,#000000 55%,#10b981 55%)" },
         { id:"pilbara", g:"Dark", n:"Pilbara Amber", d:"Obsidian & hi-vis gold", sw:"linear-gradient(135deg,#13151a 55%,#f59e0b 55%)" },
         { id:"iron", g:"Dark", n:"Iron Ore", d:"Charcoal & Pilbara rust", sw:"linear-gradient(135deg,#151111 55%,#ea580c 55%)" },
@@ -2185,7 +2457,7 @@
       function renderThemeGrid(group) {
         var cur = state.theme || "oled";
         return '<div class="grid-2">' + ALL_THEMES.filter(function (t) { return t.g === group; }).map(function (t) {
-          return '<button type="button" class="theme-card' + (cur === t.id ? " active" : "") + '" data-theme-set="' + t.id + '">' +
+          return '<button type="button" class="theme-card' + (cur === t.id ? " active" : "") + '" aria-pressed="' + (cur === t.id) + '" data-theme-set="' + t.id + '">' +
             '<span class="swatch" style="background:' + t.sw + '"></span>' +
             '<span><strong style="display:block;font-size:0.84rem;">' + t.n + '</strong><span class="sub-txt" style="font-size:0.72rem;">' + t.d + '</span></span>' +
           '</button>';
@@ -2275,8 +2547,13 @@
         { n:"Settings", e:"THEME & BACKUP", t:"Settings", i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' }
       ];
 
+      var deviceTheme = window.matchMedia("(prefers-color-scheme: dark)");
+      deviceTheme.addEventListener("change", function () {
+        if (state.theme === "system") applyTheme();
+      });
+
       function applyTheme() {
-        var th = state.theme || "oled";
+        var th = state.theme === "system" ? (deviceTheme.matches ? "oled" : "daylight") : state.theme || "oled";
         document.documentElement.setAttribute("data-theme", th);
         var cols = { oled: "#000000", pilbara: "#0b0c0f", iron: "#0c0a0a", cyan: "#060b0f", hivis: "#090a07", copper: "#0e0a0d", midnight: "#090e17", daylight: "#f2f3f5", mint: "#f1f7f5", coastal: "#f1f5f9", sandstone: "#f7f3ec" };
         var m = document.getElementById("meta-theme-color");
@@ -2289,6 +2566,10 @@
           {
             q: "How do I add this to my iPhone Home Screen with no Safari bars?",
             a: "Open SwingMate in Safari (not inside Messenger or WhatsApp). Tap the Share button at the bottom of your screen, scroll down and tap Add to Home Screen, then tap Add. Open it from your Home Screen icon and it runs full-screen like a real app."
+          },
+          {
+            q: "Does the Home Screen app update automatically?",
+            a: "SwingMate checks for updates when you open it online. Your phone decides when to refresh the installed icon. If it keeps an old icon, back up your data before removing and re-adding the shortcut."
           },
           {
             q: "How do I auto-add Qantas / Virgin / charter flight emails?",
@@ -2409,18 +2690,15 @@
             '<div class="tile hero" style="padding:1.5rem;gap:1rem;">' +
               '<div style="display:flex;align-items:center;gap:0.85rem;">' +
                 '<div class="brand-mark" style="width:3rem;height:3rem;border-radius:0.9rem;" aria-hidden="true">' +
-                  '<img src="./icon-192.png?v=4" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">' +
+                  '<img src="./icon-192.png?v=6" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">' +
                 '</div>' +
-                '<div><div class="eyebrow" style="margin:0;">WELCOME TO SWINGMATE</div><h2 style="font-size:1.35rem;margin-top:0.15rem;">Your FIFO life, sorted fast</h2></div>' +
+                '<div><div class="eyebrow" style="margin:0;">WELCOME TO SWINGMATE</div><h2>What’s your work setup?</h2></div>' +
               '</div>' +
-              '<p class="sub-txt">No accounts, no ads, and works offline in camp or on the plane.</p>' +
-              '<div style="display:grid;gap:0.65rem;">' +
-                '<div class="onb-perk"><div class="onb-icon">✈️</div><div><strong>Automatic flights &amp; seat alerts</strong><p class="sub-txt">Link Outlook or Gmail once and SwingMate grabs your flights, works out your swing, and pings you at 80h &amp; 24h.</p></div></div>' +
-                '<div class="onb-perk"><div class="onb-icon">🗓️</div><div><strong>Live countdown to R&amp;R</strong><p class="sub-txt">Track days left on site, WA public holidays, and how to stack leave for 28 days straight off.</p></div></div>' +
-                '<div class="onb-perk"><div class="onb-icon">💰</div><div><strong>Take-home pay &amp; tax receipts</strong><p class="sub-txt">See real swing pay, super, and log boots/PPE for tax time.</p></div></div>' +
-              '</div>' +
-              '<a class="btn btn-primary" style="width:100%;" href="#sample-swing">Try a sample swing →</a>' +
-              '<button type="button" class="btn btn-secondary" style="width:100%;" data-onb-go="2">Get started →</button>' +
+              '<p class="sub-txt">See when you work, when you’re off, and what you expect to earn.</p>' +
+              '<button type="button" class="btn btn-primary" data-onb-go="2">FIFO · I fly to work</button>' +
+              '<button type="button" class="btn btn-secondary" id="setup-residential">Residential · I work locally</button>' +
+              '<a class="btn btn-ghost" href="#sample-swing">Try a sample swing</a>' +
+              (accountSupported ? '<a class="btn btn-ghost" href="./api/account/google">Sign in with Google</a>' : '') +
               '<button type="button" class="btn btn-ghost" style="width:100%;color:var(--dim);" id="onb-skip">Skip &amp; open app</button>' +
             '</div>' +
           '</div>';
@@ -2474,7 +2752,78 @@
         '</div>';
       }
 
+      function isResidential() {
+        return state.roster.workMode === "residential";
+      }
+
+      function localShift(date) {
+        var day = dayInfo(date);
+        if (!day.onSite) return null;
+        var hours = state.roster.shiftHours || {};
+        var night = day.shiftType === "night";
+        return night ? { start: hours.nightStart || "19:00", end: hours.nightEnd || "07:00", night: true } :
+          { start: hours.dayStart || "07:00", end: hours.dayEnd || "15:00", night: false };
+      }
+
+      function shiftHoursLabel(shift) {
+        return shift.start + "–" + shift.end + (shift.end <= shift.start ? " next day" : "");
+      }
+
+      function workModeFields(mode) {
+        var hours = state.roster.shiftHours || {};
+        return '<div class="field"><label for="work-mode">Work setup</label><select id="work-mode" name="mode">' +
+            '<option value="fifo"' + (mode === "fifo" ? " selected" : "") + '>FIFO</option>' +
+            '<option value="residential"' + (mode === "residential" ? " selected" : "") + '>Residential / local</option></select></div>' +
+          '<div id="local-hours"' + (mode === "fifo" ? ' hidden' : '') + '>' +
+            '<div class="grid-2">' +
+              '<div class="field"><label for="shift-day-start">Day shift starts</label><input id="shift-day-start" name="dayStart" type="time" value="' + esc(hours.dayStart || "07:00") + '" required></div>' +
+              '<div class="field"><label for="shift-day-end">Day shift ends</label><input id="shift-day-end" name="dayEnd" type="time" value="' + esc(hours.dayEnd || "15:00") + '" required></div>' +
+            '</div><details class="faq-item"><summary>Night shift times</summary><div class="grid-2">' +
+              '<div class="field"><label for="shift-night-start">Night shift starts</label><input id="shift-night-start" name="nightStart" type="time" value="' + esc(hours.nightStart || "19:00") + '"></div>' +
+              '<div class="field"><label for="shift-night-end">Night shift ends</label><input id="shift-night-end" name="nightEnd" type="time" value="' + esc(hours.nightEnd || "07:00") + '"></div>' +
+            '</div></details><p class="sub-txt">An end time before the start time means the shift ends next day.</p>' +
+          '</div>';
+      }
+
+      function showWorkSetup(mode, onboarding) {
+        openModal('<div class="tile-head"><h2>' + (onboarding ? "Set up your work roster" : "Work setup and shift times") + '</h2>' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+          '<form class="field" id="work-setup-form" data-new="' + onboarding + '">' + workModeFields(mode) +
+          (onboarding ? '<div class="grid-2">' +
+            '<div class="field"><label for="work-days">Days on</label><input id="work-days" name="on" type="number" min="1" max="90" value="5" required></div>' +
+            '<div class="field"><label for="rest-days">Days off</label><input id="rest-days" name="off" type="number" min="1" max="90" value="2" required></div>' +
+            '</div><div class="field"><label for="first-work-day">First day of your rotation</label><input id="first-work-day" name="start" type="date" value="' + todayISO() + '" required></div>' +
+            '<p class="sub-txt">For a Monday–Friday week, use 5 on / 2 off and choose a Monday.</p>' : '') +
+          '<p class="sub-txt" id="work-setup-error" role="status"></p><button type="submit" class="btn btn-primary">Save work setup</button></form>');
+      }
+
+      function viewResidentialToday() {
+        var today = todayISO();
+        var info = dayInfo(today);
+        var shift = localShift(today);
+        var elapsed = shift && new Date() >= parseFlightDateTime(today, shift.end, 0) && shift.end > shift.start;
+        var nextDate = elapsed || !shift ? addDays(today, 1) : today;
+        var nextShift = localShift(nextDate);
+        for (var days = 0; !nextShift && days < 180; days++) {
+          nextDate = addDays(nextDate, 1);
+          nextShift = localShift(nextDate);
+        }
+        var timeOffDate = info.onSite ? info.nextISO : today;
+        return '<section class="tile hero span-7">' +
+          '<div class="tile-head"><span class="badge ' + (shift ? "site" : "rr") + '">' + (shift ? "Work day" : "Day off") + '</span><span class="sub-txt">' + esc(state.roster.label) + ' roster</span></div>' +
+          '<h2 class="today-countdown">' + (shift ? (shift.night ? "Night shift" : "Day shift") : "You’re off today") + '</h2>' +
+          (shift ? '<p class="today-date">' + shiftHoursLabel(shift) + '</p>' : '') +
+          '<p class="sub-txt">' + (info.onSite ? "Next day off: " : "Back to work: ") + fmtDate(info.nextISO) + '</p></section>' +
+          '<section class="tile span-5"><h2>Next shift</h2>' +
+          (nextShift ? '<p class="today-flight-route">' + (nextDate === today ? "Today" : fmtDate(nextDate)) + '</p><p class="today-date">' + shiftHoursLabel(nextShift) + '</p>' : '<p class="sub-txt">No upcoming shifts.</p>') +
+          '<button class="btn btn-secondary" type="button" data-tab="Roster">Open roster</button></section>' +
+          '<section class="bento span-12" aria-label="Quick facts"><h2 class="span-12 today-facts-title">Quick facts</h2>' +
+          '<div class="tile span-6"><h3 class="tile-kicker">Day off</h3><strong>' + fmtDate(timeOffDate) + '</strong></div>' +
+          '<div class="tile span-6"><h3 class="tile-kicker">Hours and pay</h3><button type="button" class="btn btn-secondary" data-tab="Money">Open pay</button></div></section>';
+      }
+
       function viewToday() {
+        if (isResidential()) return viewResidentialToday();
         var info = dayInfo(todayISO());
         var pay = calcPay();
         var segs = "";
@@ -2537,6 +2886,7 @@
               '<div class="tile-head">' +
                 '<button type="button" class="btn ' + (nextF.seat ? 'btn-secondary' : 'btn-primary') + ' btn-sm" data-seat-assist="' + esc(nextF.id) + '">' + (nextF.seat ? 'Seat options' : 'Pick a seat') + '</button>' +
                 (nextF.seat ? '<span class="badge rr">Seat ' + esc(nextF.seat) + '</span>' : '') +
+                airportRideButton(nextF) +
               '</div>'
             ) : (
               '<div class="empty-box"><span>No upcoming flights</span><button type="button" class="btn btn-primary btn-sm" id="open-flight-modal">Add flight</button></div>'
@@ -2656,6 +3006,7 @@
             '</div>' +
             '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;">' +
               '<button type="button" class="btn btn-primary btn-sm" data-seat-assist="'+esc(f.id)+'">'+(f.seat ? 'Seat options' : 'Pick a seat')+'</button>' +
+              airportRideButton(f) +
               '<button type="button" class="btn btn-secondary btn-sm" data-set-seat="'+esc(f.id)+'">'+(f.seat ? 'Seat '+esc(f.seat) : '+ Save seat #')+'</button>' +
               '<button type="button" class="btn btn-secondary btn-sm" data-sniper-ics="'+esc(f.id)+'">'+(isQantas ? 'Add seat &amp; check-in reminders' : 'Add check-in reminder')+'</button>' +
             '</div>' +
@@ -2664,6 +3015,7 @@
       }
 
       function viewRoster() {
+        var local = isResidential();
         var presets = [{l:"2/1",on:14,off:7},{l:"8/6",on:8,off:6},{l:"8/8",on:8,off:8},{l:"2/2",on:14,off:14},{l:"4/2",on:28,off:14},{l:"7/7",on:7,off:7}];
         var yr = state.ui.calYear, mo = state.ui.calMonth;
         var first = new Date(yr, mo, 1);
@@ -2671,7 +3023,7 @@
         var dow = (first.getDay() + 6) % 7;
         var dim = new Date(yr, mo + 1, 0).getDate();
         var fMap = {};
-        (state.flights || []).forEach(function (f) {
+        (local ? [] : state.flights || []).forEach(function (f) {
           if (!f || !isCalendarDate(f.departureDate)) return;
           if (!fMap[f.departureDate]) fMap[f.departureDate] = [];
           fMap[f.departureDate].push(f);
@@ -2711,6 +3063,10 @@
         var selDayLabel = (si.shiftType === "night"
           ? ("Night Shift (N" + si.day + ")")
           : (si.onSite ? ("On Site (Day " + si.day + ")") : (selFlights.length ? "Travel day · no shift" : ("R&amp;R (Day " + si.day + ")")))) + (selMatch ? ' · <strong style="color:var(--green);">★ Both off</strong>' : '');
+        if (local) {
+          var selectedShift = localShift(state.ui.selectedDay);
+          selDayLabel = selectedShift ? (selectedShift.night ? "Night shift · " : "Day shift · ") + shiftHoursLabel(selectedShift) : "Day off";
+        }
         var overlaps = pr ? upcomingOverlapRR(90).slice(0, 3) : [];
         var settingsOpen = document.getElementById("roster-settings")?.open ?? !state.setupDone;
         var alignMode = state.roster.flightRosterMode || "manual";
@@ -2719,7 +3075,7 @@
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>' + esc(mName) + '</h2><div style="display:flex;gap:0.35rem;"><button type="button" class="btn btn-secondary btn-sm" id="c-prev">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next">→</button></div></div>' +
             '<div class="cal-grid">' + cells + '</div>' +
-            (alignMode === "manual" && state.flights.some(function (f) { return isRosterFlyIn(f, state.roster); })
+            (!local && alignMode === "manual" && state.flights.some(function (f) { return isRosterFlyIn(f, state.roster); })
               ? '<button type="button" class="btn btn-secondary btn-sm" id="start-after-arrival">Fly in early? Start work next day</button>'
               : '') +
             (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
@@ -2729,8 +3085,8 @@
                 '<button type="button" class="btn btn-secondary btn-sm" id="open-overlap-modal">' + (pr ? '★ Overlap: ' + esc(pr.name || 'Partner') : 'Compare roster') + '</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-partner-link">Partner live link</button>' +
                 '<button type="button" class="btn btn-secondary btn-sm" id="copy-swings">Copy 3 swings</button>' +
-                '<button type="button" class="btn btn-secondary btn-sm" id="open-webcal-modal">Live calendar</button>' +
-                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">Add swings to iPhone Calendar</button>' +
+                (!local ? '<button type="button" class="btn btn-secondary btn-sm" id="open-webcal-modal">Live calendar</button>' : '') +
+                '<button type="button" class="btn btn-primary btn-sm" id="export-ics">' + (local ? "Export shifts (.ics)" : "Add swings to iPhone Calendar") + '</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -2765,12 +3121,13 @@
               '<div class="field"><label for="r-off">R&amp;R days</label><input id="r-off" type="number" min="1" max="90" value="'+esc(state.roster.offDays)+'"></div>' +
               '<div class="field"><label for="r-start">Swing start</label><input id="r-start" type="date" value="'+esc(state.roster.startDate)+'"></div>' +
             '</div>' +
+            (local ? '<button type="button" class="btn btn-secondary" id="edit-shift-times">Edit shift times</button>' :
             '<div class="field"><label for="r-flight-mode">Line up work days with fly-in bookings</label>' +
               '<select id="r-flight-mode">' +
                 '<option value="manual"' + (alignMode === "manual" ? " selected" : "") + '>Keep my roster dates</option>' +
                 '<option value="same-day"' + (alignMode === "same-day" ? " selected" : "") + '>First shift on arrival day</option>' +
                 '<option value="next-day"' + (alignMode === "next-day" ? " selected" : "") + '>First shift the day after arrival</option>' +
-              '</select><p class="sub-txt">Booked flights appear on the calendar. This keeps your work and rest day counts unchanged.</p></div>' +
+              '</select><p class="sub-txt">Booked flights appear on the calendar. Using a fly-in to set the start date keeps your work and rest day counts unchanged.</p></div>') +
             '<div style="padding-top:0.75rem;border-top:1px solid var(--border);display:grid;gap:0.65rem;">' +
               '<div class="tile-head"><span class="tile-kicker">CUSTOM MULTI-BLOCK PATTERN (E.G. DAYS + NIGHTS + R&amp;R)</span>' +
                 (isCustomActive ? '<button type="button" class="btn btn-danger btn-sm" id="clear-custom-blocks">Use simple roster</button>' : '') +
@@ -2809,8 +3166,8 @@
           ? (host.replace(/^(swingmate|fifo|app)\./i, ""))
           : (state.emailDomain || "8368872.xyz");
         var fwdAddr = "flights+" + state.syncCode + "@" + defaultDomain;
-        return (
-          '<div class="tile hero span-12">' +
+        var flightsFirst = sorted.length > 0 || authStatus.google || authStatus.microsoft;
+        var autoSync = '<div class="tile ' + (flightsFirst ? '' : 'hero ') + 'span-12">' +
             '<div class="tile-head"><div><div class="eyebrow">AUTO-SYNC FLIGHTS</div><h2>Auto-sync flights</h2></div><button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button></div>' +
             '<p class="sub-txt">Link your inbox once and SwingMate grabs your Qantas, Virgin, and charter bookings automatically.</p>' +
             '<div style="display:grid;gap:0.65rem;">' +
@@ -2830,22 +3187,23 @@
                 '</div>' +
               '</div>' +
             '</div>' +
-          '</div>' +
+          '</div>';
 
+        return (
+          (flightsFirst ? '' : autoSync) +
           '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" id="open-flight-modal">Type manually</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload booking file<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
+            (sorted.length === 0 ? (
+              '<div class="empty-box"><span>No flights saved yet. Tap <strong>Type manually</strong> to paste or enter a booking.</span></div>'
+            ) : sorted.map(function (f) { return renderFlightCard(f, { showRemove: true }); }).join("")) +
+          '</div>' +
+          (!accountProfile ? '<div class="tile span-12">' +
             '<div class="tile-head"><div><div class="eyebrow">LOCK-SCREEN ALERTS</div><h2>Seat &amp; check-in reminders</h2></div><span class="badge ' + (state.pushAlerts ? "rr" : "") + '">' + (state.pushAlerts ? "Alerts On" : "Alerts Off") + '</span></div>' +
             '<p class="sub-txt">Get a reminder to check Qantas seats 80 hours before take-off, and to check airline check-in 24 hours before.</p>' +
             '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">' +
               '<button type="button" class="btn ' + (state.pushAlerts ? "btn-secondary" : "btn-primary") + '" id="toggle-push-btn">' + (state.pushAlerts ? "Turn off lock-screen alerts" : "Turn on lock-screen alerts") + '</button>' +
             '</div>' +
-          '</div>' +
-
-          '<div class="tile span-12">' +
-            '<div class="tile-head"><h2>Your flights (' + sorted.length + ')</h2><div style="display:flex;gap:0.45rem;flex-wrap:wrap;"><button type="button" class="btn btn-secondary btn-sm" id="open-flight-modal">Type manually</button><button type="button" class="btn btn-secondary btn-sm" id="qa-shortcut">iPhone Shortcut</button><label class="btn btn-secondary btn-sm" style="cursor:pointer;">Upload booking file<input id="eml-in" type="file" accept=".eml,.ics,message/rfc822,text/calendar" hidden></label></div></div>' +
-            (sorted.length === 0 ? (
-              '<div class="empty-box"><span>No flights saved yet. Tap <strong>+ Add flight</strong> to paste a Qantas/Virgin email or enter manually.</span></div>'
-            ) : sorted.map(function (f) { return renderFlightCard(f, { showRemove: true }); }).join("")) +
-          '</div>' +
+          '</div>' : '') +
           (function () {
             var sp = state.seatPref || { position: "Window", zone: "Front" };
             var posOpts = ["Window", "Aisle", "Any"];
@@ -2862,6 +3220,7 @@
               '<div class="field" style="padding-top:0.35rem;border-top:1px solid var(--border);"><label for="f-surname">Last name for Seat Assist (saved on this device only)</label><input id="f-surname" type="text" autocomplete="family-name" placeholder="Your surname for the airline booking" value="' + esc(getLocalSurname()) + '"></div>' +
             '</div>';
           })() +
+          (flightsFirst ? autoSync : '') +
           renderFAQ()
         );
       }
@@ -2875,6 +3234,23 @@
         var estBack = (dedSum * (pay.yrGross > 0 ? marginalRate(pay.yrGross) : 0.32)) + zoneOffset;
 
         return (
+          '<details class="tile span-12 roster-settings"><summary>Pay check · compare a payslip</summary>' +
+            '<div class="roster-settings-body">' +
+              '<p class="sub-txt">Record your payable hours after unpaid breaks. Enter the gross pay from the slip for the same dates. This is a base-pay check, before overtime, allowances, penalties and tax.</p>' +
+              '<form id="hours-record-form" class="field"><div class="grid-2">' +
+                '<div class="field"><label for="hours-date">Shift date</label><input id="hours-date" name="date" type="date" value="' + todayISO() + '" required></div>' +
+                '<div class="field"><label for="hours-paid">Paid hours</label><input id="hours-paid" name="hours" type="number" min="0.01" max="24" step="0.01" required></div></div>' +
+                '<button class="btn btn-secondary" type="submit">Save hours for this date</button></form>' +
+              '<div id="recorded-hours"></div>' +
+              '<form id="pay-check-form" class="field"><div class="grid-2">' +
+                '<div class="field"><label for="pay-period-start">Pay period starts</label><input id="pay-period-start" name="from" type="date" required></div>' +
+                '<div class="field"><label for="pay-period-end">Pay period ends</label><input id="pay-period-end" name="to" type="date" required></div>' +
+                '<div class="field"><label for="pay-check-gross">Gross pay on slip (A$)</label><input id="pay-check-gross" name="gross" type="number" min="0" max="10000000" step="0.01" required></div>' +
+                '<div class="field"><label for="pay-check-rate">Base hourly rate (A$)</label><input id="pay-check-rate" name="rate" type="number" min="0.01" max="10000" step="0.01" value="' + esc(state.pay.mode === "hourly" && state.pay.hourlyRate ? state.pay.hourlyRate : "") + '" required></div></div>' +
+                '<button class="btn btn-primary" type="submit">Compare gross pay</button>' +
+                '<p class="sub-txt" id="pay-check-result" role="status"></p></form>' +
+              '<p class="sub-txt" id="hours-record-status" role="status"></p>' +
+            '</div></details>' +
           '<div class="tile hero span-12">' +
             '<div class="tile-head">' +
               '<div><div class="eyebrow">TAX TIME</div><h2>EOFY Tax Vault (' + fmtMoney(expSum) + ')</h2>' +
@@ -2913,6 +3289,8 @@
               '<button type="button" class="btn btn-secondary btn-sm" id="toggle-hide-pay">' + (state.pay.hidePay ? 'Show pay' : 'Hide pay') + '</button>' +
             '</div>' +
             (!state.pay.hidePay ? (
+              '<div class="row-item" style="flex-wrap:wrap;"><div><strong>Use a payslip</strong><p class="sub-txt">Check suggested figures from a text PDF or .txt file. The file stays on this device.</p></div>' +
+                '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Choose payslip<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain" hidden></label></div>' +
               '<div class="grid-3">' +
                 '<div class="row-item" style="flex-direction:column;align-items:stretch;gap:0.15rem;"><span class="tile-kicker" id="m-swing-lbl">' + (state.pay.estimateTax ? "EST. NET / SWING" : "GROSS / SWING") + '</span><div class="stat-num" id="m-swing-val">' + fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) + '</div><span class="sub-txt" id="m-daily-sub">' + formatDailySub(pay) + '</span></div>' +
                 '<div class="row-item" style="flex-direction:column;align-items:flex-start;gap:0.15rem;"><span class="tile-kicker">ANNUAL GROSS</span><div class="stat-num" id="m-yr-gross">' + fmtMoney(pay.yrGross) + '</div><span class="sub-txt" id="m-yr-super">+ ' + fmtMoney(pay.yrSuper) + ' super</span></div>' +
@@ -2973,22 +3351,43 @@
         );
       }
 
+      function viewAccount() {
+        if (!accountSupported) return "";
+        var signedIn = accountSession && (!accountProfile || accountProfile.id === accountSession.id);
+        return '<div class="tile span-12"><h2>Account sync</h2>' +
+          '<p class="sub-txt">Use the same Google account on your iPhone and Mac to sync your roster, flights, pay, camp and packing list. This doesn’t connect your inbox or move receipt photos.</p>' +
+          (accountNotice ? '<p class="sub-txt" role="status">' + esc(accountNotice) + '</p>' : '') +
+          (!signedIn ? '<a class="btn btn-primary" href="./api/account/google">' + (accountProfile ? 'Sign in again to sync' : 'Sign in with Google') + '</a>' +
+            (accountProfile && !accountSession ? '<button type="button" class="btn btn-secondary" id="account-logout">Remove offline copy from this device</button>' : '') :
+            (!accountProfile ? '<button type="button" class="btn btn-primary" id="account-copy">Copy this device to my account</button>' :
+              '<p class="sub-txt">' + (accountProfile.dirty ? "Changes saved on this device." : "Account sync is on.") + '</p>') +
+            '<button type="button" class="btn btn-secondary" id="account-logout">Sign out on this device</button>') +
+          (signedIn && accountConflict ?
+            '<p class="sub-txt" role="status">This account changed on another device. Pick which copy to keep.</p>' +
+            '<div class="chips"><button type="button" class="btn btn-secondary" id="account-use-cloud">Use account copy</button><button type="button" class="btn btn-secondary" id="account-use-device">Keep this device’s copy</button></div>' : '') +
+          '</div>';
+      }
+
       function viewSettings() {
         return (
+          viewAccount() +
+          '<div class="tile span-12"><div class="tile-head"><h2>Work setup</h2><button class="btn btn-secondary btn-sm" id="edit-shift-times" type="button">Change setup</button></div>' +
+            '<p class="sub-txt">' + (isResidential() ? "Residential / local" : "FIFO") + '</p></div>' +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Theme</h2><span class="badge site">' + esc((ALL_THEMES.find(function(x){return x.id===(state.theme||"oled");})||{n:"Stealth OLED"}).n) + '</span></div>' +
+            renderThemeGrid("Device") +
             '<div class="tile-kicker">DARK THEMES</div>' + renderThemeGrid("Dark") +
             '<div class="tile-kicker" style="margin-top:0.25rem;">LIGHT THEMES</div>' + renderThemeGrid("Light") +
           '</div>' +
-          '<div class="tile span-12">' +
+          (!isResidential() ? '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Site &amp; airports</h2></div>' +
             '<div class="grid-3">' +
               '<div class="field"><label for="s-site">Site name</label><input id="s-site" type="text" value="'+esc(state.roster.siteName)+'" placeholder="e.g. Pilbara"></div>' +
               '<div class="field"><label for="s-home">Home airport</label><input id="s-home" type="text" maxlength="4" value="'+esc(state.roster.homeAirport)+'"></div>' +
               '<div class="field"><label for="s-dest">Site airport</label><input id="s-dest" type="text" maxlength="4" value="'+esc(state.roster.siteAirport)+'" placeholder="KTA"></div>' +
             '</div>' +
-          '</div>' +
-          '<div class="tile span-12">' +
+          '</div>' : '') +
+          (!accountProfile ? '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Link another device</h2></div>' +
             '<p class="sub-txt">Your roster, flights, camp room, pay, and checklist back up automatically. To open the same setup on another phone or iPad, copy your link code below and paste it on the new device.</p>' +
             '<div class="row-item" style="flex-wrap:wrap;">' +
@@ -2999,13 +3398,14 @@
               '<input id="link-code-in" type="text" placeholder="Paste code from your other device" style="flex:1;min-width:12rem;">' +
               '<button type="submit" class="btn btn-secondary btn-sm">Link this device</button>' +
             '</form>' +
-          '</div>' +
+          '</div>' : '') +
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Backup &amp; start fresh</h2></div>' +
             '<div class="chips">' +
               '<button type="button" class="btn btn-primary btn-sm" id="exp-json">Save a backup</button>' +
               '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Restore backup<input id="imp-json" type="file" accept=".json,application/json" hidden></label>' +
-              '<button type="button" class="btn btn-secondary btn-sm" id="replay-intro">Replay intro guide</button><button type="button" class="btn btn-danger btn-sm" id="wipe-all">Clear all data</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="replay-intro">Replay intro guide</button>' +
+              (!accountProfile ? '<button type="button" class="btn btn-danger btn-sm" id="wipe-all">Clear all data</button>' : '') +
               '<a class="btn btn-secondary btn-sm" href="#sample-swing">Try a sample swing</a>' +
             '</div>' +
           '</div>'
@@ -3014,8 +3414,11 @@
 
       function render() {
         applyTheme();
+        if (isResidential() && state.tab === "Flights") state.tab = "Today";
+        document.getElementById("mob-nav").classList.toggle("local-nav", isResidential());
         [{ id: "side-nav", buttonClass: "nav-btn" }, { id: "mob-nav", buttonClass: "m-btn" }].forEach(function (nav) {
           document.getElementById(nav.id).innerHTML = TABS.map(function (tab) {
+            if (isResidential() && tab.n === "Flights") return "";
             var active = state.tab === tab.n;
             return '<button type="button" class="' + nav.buttonClass + (active ? ' active" aria-current="page"' : '"') +
               ' data-tab="' + esc(tab.n) + '">' + tab.i + '<span>' + esc(tab.t) + '</span></button>';
@@ -3062,6 +3465,18 @@
         else if (state.tab === "Money") root.innerHTML = viewMoney();
         else if (state.tab === "R&R") root.innerHTML = viewRR();
         else root.innerHTML = viewSettings();
+        renderRecordedHours();
+      }
+
+      function renderRecordedHours() {
+        var element = document.getElementById("recorded-hours");
+        if (!element) return;
+        var hours = state.roster.recordedHours || {};
+        var dates = Object.keys(hours).filter(isCalendarDate).sort().reverse();
+        element.innerHTML = dates.length ? '<ul>' + dates.slice(0, 8).map(function (date) {
+          return '<li>' + fmtDate(date) + ' · ' + esc(hours[date]) + ' h <button type="button" class="btn btn-ghost btn-sm" data-remove-hours="' + date + '">Remove</button></li>';
+        }).join("") + '</ul>' + (dates.length > 8 ? '<p class="sub-txt">Showing the latest eight entries. All entries count in your selected pay period.</p>' : '') :
+          '<p class="sub-txt">No hours recorded yet.</p>';
       }
 
       function updateMoneyDOM() {
@@ -3080,10 +3495,66 @@
         if (el("m-sav-bar")) el("m-sav-bar").style.width = pct + "%";
       }
 
+      var PAYSLIP_RATES = {
+        hourlyRate: { label: "Hourly rate ($)", mode: "hourly" },
+        flatDayRate: { label: "Day rate ($)", mode: "flat" },
+        annualSalary: { label: "Annual salary ($)", mode: "salary" }
+      };
+
+      async function reviewPayslip(input, file) {
+        input.disabled = true;
+        toast("Reading payslip on this device…");
+        try {
+          var reader = await import("./payslip.mjs");
+          var figures = await reader.readPayslip(file);
+          if (state.tab !== "Money") return;
+          var forms = Object.keys(PAYSLIP_RATES).filter(function (key) { return figures[key]; }).map(function (key) {
+            return '<form class="field" data-payslip-rate="' + key + '">' +
+              '<label for="slip-' + key + '">' + PAYSLIP_RATES[key].label + '</label>' +
+              '<input id="slip-' + key + '" name="amount" type="number" min="0.01" max="10000000" step="0.01" value="' + figures[key] + '" required>' +
+              '<button type="submit" class="btn btn-primary btn-sm">Use ' + PAYSLIP_RATES[key].label.split(" ($)")[0].toLowerCase() + '</button></form>';
+          }).join("");
+          openModal(
+            '<div class="tile-head"><h2>Review payslip</h2><button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
+            (figures.gross ? '<p class="sub-txt">Gross pay on slip: ' + fmtMoney(figures.gross) + '</p>' : '') +
+            (figures.net ? '<p class="sub-txt">Take-home pay on slip: ' + fmtMoney(figures.net) + '</p>' : '') +
+            (figures.gross ? '<button type="button" class="btn btn-secondary" data-check-slip-gross="' + figures.gross + '">Use gross in Pay check</button>' : '') +
+            (forms ? '<p class="sub-txt">Check the suggested rate against your payslip. Only the rate you choose is saved. Hours, allowances and overtime still use your current settings.</p>' + forms :
+              '<p class="sub-txt">No clear rate or annual salary was found. Enter your rate manually; a single pay total isn’t enough to estimate a swing.</p>')
+          );
+        } catch (error) {
+          if (state.tab === "Money") toast(error instanceof Error && /selectable text|Choose a/.test(error.message) ? error.message : "Couldn’t read this payslip. Try an unlocked text PDF or enter your rate.");
+        } finally {
+          input.value = "";
+          input.disabled = false;
+        }
+      }
+
       /* Global Delegation */
       document.addEventListener("click", function (e) {
         if (e.target.closest("[data-close-modal]") || e.target === modalRoot) { closeModal(); return; }
 
+        if (e.target.id === "setup-residential") { showWorkSetup("residential", true); return; }
+        if (e.target.id === "edit-shift-times") { showWorkSetup(isResidential() ? "residential" : "fifo", false); return; }
+        var slipGross = e.target.closest("[data-check-slip-gross]");
+        if (slipGross) {
+          var grossInput = document.getElementById("pay-check-gross");
+          if (grossInput) {
+            closeModal();
+            grossInput.closest("details").open = true;
+            grossInput.value = slipGross.dataset.checkSlipGross;
+            document.getElementById("pay-check-result").textContent = "";
+            grossInput.scrollIntoView({ block: "center" });
+          }
+          return;
+        }
+        var removeHours = e.target.closest("[data-remove-hours]");
+        if (removeHours) {
+          delete state.roster.recordedHours[removeHours.dataset.removeHours];
+          save(); renderRecordedHours();
+          document.getElementById("pay-check-result").textContent = "";
+          return;
+        }
         if (e.target.id === "sample-setup") {
           sampleSetupPattern = selectedSamplePattern();
           state.ui.onbStep = 3;
@@ -3091,6 +3562,23 @@
           if (appStarted) render();
           return;
         }
+
+        if (e.target.id === "account-copy" && accountSession && !accountProfile) {
+          clearTimeout(_syncTimer);
+          activateAccount(accountSession.id, 0, portableState(), true, "Settings", state.ui);
+          render();
+          writeAccount();
+          return;
+        }
+        if (e.target.id === "account-logout") { signOutAccount(); return; }
+        if (e.target.id === "account-use-cloud" && accountProfile && accountConflict?.state) {
+          activateAccount(accountProfile.id, accountConflict.revision, accountConflict.state, false, state.tab, state.ui);
+          accountConflict = null;
+          accountNotice = "";
+          render();
+          return;
+        }
+        if (e.target.id === "account-use-device" && accountConflict) { writeAccount(accountConflict.revision); return; }
 
         var tb = e.target.closest("[data-tab]");
         if (tb) {
@@ -3314,6 +3802,12 @@
         var sbtn = e.target.closest("[data-set-seat]");
         if (sbtn) { showSeatModal(sbtn.getAttribute("data-set-seat")); return; }
 
+        var rideButton = e.target.closest("[data-airport-ride]");
+        if (rideButton) {
+          var rideFlight = state.flights.find(function (flight) { return flight && String(flight.id) === rideButton.dataset.airportRide; });
+          if (rideFlight) showAirportRide(rideFlight);
+          return;
+        }
         var seatAssist = e.target.closest("[data-seat-assist]");
         if (seatAssist) {
           showSeatDropModal(seatAssist.getAttribute("data-seat-assist"));
@@ -3344,7 +3838,10 @@
           return;
         }
 
-        if (e.target.id === "open-webcal-modal") { pushStateNow(); showWebcalModal(); return; }
+        if (e.target.id === "open-webcal-modal") {
+          if (accountProfile) { toast("Use Export swings for a calendar file"); return; }
+          pushStateNow(); showWebcalModal(); return;
+        }
         if (e.target.id === "copy-webcal-url") { copyText(e.target.getAttribute("data-url") || liveCalendarUrls().httpsUrl, "Live calendar URL copied"); return; }
         if (e.target.id === "open-overlap-modal" || e.target.id === "open-overlap-modal-2") { showOverlapModal(); return; }
         if (e.target.id === "clear-overlap-btn") { state.roster.partnerRoster = null; save(); closeModal(); render(); toast("Roster overlap cleared"); return; }
@@ -3533,10 +4030,14 @@
           return;
         }
 
-        if (e.target.id === "wipe-all") { state = freshState(); save(); render(); toast("Cleared — fresh start"); }
+        if (e.target.id === "wipe-all" && !accountProfile) {
+          try { localStorage.removeItem(RIDE_HOME_KEY); } catch (_) {}
+          state = freshState(); save(); render(); toast("Cleared — fresh start");
+        }
       });
 
       document.addEventListener("input", function (e) {
+        if (e.target.form?.id === "pay-check-form") document.getElementById("pay-check-result").textContent = "";
         var id = e.target.id, v = e.target.value;
         if (id==="r-on") { state.roster.onDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
         else if (id==="r-off") { state.roster.offDays=Math.max(1,Number(v)||1); state.roster.label=state.roster.onDays+"/"+state.roster.offDays; state.setupDone=true; save(); }
@@ -3576,9 +4077,14 @@
       });
 
       document.addEventListener("change", function (e) {
+        if (e.target.id === "work-mode") { document.getElementById("local-hours").hidden = e.target.value === "fifo"; return; }
         if (e.target.id === "r-flight-mode") {
           state.roster.flightRosterMode = e.target.value;
           save(); render();
+          return;
+        }
+        if (e.target.id === "pay-slip" && e.target.files[0]) {
+          reviewPayslip(e.target, e.target.files[0]);
           return;
         }
         if (e.target.name === "sample-pattern") {
@@ -3606,7 +4112,7 @@
                   state.setupDone = true;
                   state.tab = "Today";
                   save(); render();
-                   toast("Imported " + d.flight.number + ". Check your roster pattern in Roster.");
+                  toast("Imported " + d.flight.number + ". Check your roster pattern in Roster.");
                 } else {
                   toast("Couldn't read that screenshot — try another or Connect Outlook");
                 }
@@ -3720,6 +4226,72 @@
       });
 
       document.addEventListener("submit", function (e) {
+        var form = e.target;
+        if (form.id === "work-setup-form") {
+          e.preventDefault();
+          var values = new FormData(form);
+          var mode = values.get("mode");
+          var hours = Object.fromEntries(["dayStart", "dayEnd", "nightStart", "nightEnd"].map(function (key) { return [key, values.get(key)]; }));
+          hours.nightStart = hours.nightStart || "19:00";
+          hours.nightEnd = hours.nightEnd || "07:00";
+          if (mode === "residential" && (hours.dayStart === hours.dayEnd || hours.nightStart === hours.nightEnd)) {
+            if (hours.nightStart === hours.nightEnd) form.querySelector("#local-hours details").open = true;
+            document.getElementById("work-setup-error").textContent = "Start and finish times must be different.";
+            return;
+          }
+          state.roster.workMode = mode;
+          if (mode === "residential") state.roster.shiftHours = hours;
+          if (form.dataset.new === "true") {
+            if (mode === "fifo") { state.ui.onbStep = 2; closeModal(); render(); return; }
+            state.roster.onDays = Number(values.get("on"));
+            state.roster.offDays = Number(values.get("off"));
+            state.roster.label = state.roster.onDays + "/" + state.roster.offDays;
+            state.roster.startDate = values.get("start");
+            state.roster.customBlocks = [];
+            state.setupDone = true;
+            state.tab = "Today";
+          }
+          save(); closeModal(); render();
+          return;
+        }
+        if (form.id === "hours-record-form") {
+          e.preventDefault();
+          var date = form.elements.date.value;
+          var paidHours = form.elements.hours.valueAsNumber;
+          if (!isCalendarDate(date) || !(paidHours > 0 && paidHours <= 24)) return;
+          state.roster.recordedHours = Object.assign({}, state.roster.recordedHours, { [date]: paidHours });
+          save(); renderRecordedHours();
+          form.elements.hours.value = "";
+          document.getElementById("pay-check-result").textContent = "";
+          document.getElementById("hours-record-status").textContent = "Saved " + paidHours + " paid hours for " + fmtDate(date) + ".";
+          return;
+        }
+        if (form.id === "pay-check-form") {
+          e.preventDefault();
+          var from = form.elements.from.value, to = form.elements.to.value;
+          var output = document.getElementById("pay-check-result");
+          if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) { output.textContent = "Choose a valid pay period."; return; }
+          var entries = Object.entries(state.roster.recordedHours || {}).filter(function ([date]) { return date >= from && date <= to; });
+          if (!entries.length) { output.textContent = "Record hours for this pay period before comparing."; return; }
+          var totalHours = entries.reduce(function (total, entry) { return total + Number(entry[1]); }, 0);
+          var expected = Math.round(totalHours * form.elements.rate.valueAsNumber * 100);
+          var gross = Math.round(form.elements.gross.valueAsNumber * 100);
+          var amount = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });
+          var delta = gross - expected;
+          output.textContent = entries.length + " recorded shifts · " + Number(totalHours.toFixed(2)) + " paid hours. Expected base: " + amount.format(expected / 100) + ". " +
+            (delta === 0 ? "Gross matches the base estimate." : "Payslip gross is " + amount.format(Math.abs(delta) / 100) + (delta > 0 ? " above" : " below") + " the base estimate. Check hours and extra payments.");
+          return;
+        }
+        var rateKey = e.target.dataset.payslipRate;
+        if (rateKey && Object.hasOwn(PAYSLIP_RATES, rateKey)) {
+          e.preventDefault();
+          var amount = e.target.elements.amount.valueAsNumber;
+          if (!(amount > 0 && amount <= 10000000)) return;
+          state.pay.mode = PAYSLIP_RATES[rateKey].mode;
+          state.pay[rateKey] = amount;
+          save(); closeModal(); render(); toast("Pay rate updated");
+          return;
+        }
         if (e.target.id === "setup-form") {
           e.preventDefault();
           state.roster.onDays = Math.max(1, Number(document.getElementById("su-on").value) || 14);
@@ -3805,7 +4377,7 @@
           save(); render(); toast(hasPhoto ? "Expense + receipt saved" : "Expense added");
           return;
         }
-        if (e.target.id === "link-device-form") {
+        if (e.target.id === "link-device-form" && !accountProfile) {
           e.preventDefault();
           var newCode = (document.getElementById("link-code-in").value || "").trim().toLowerCase();
           if (!/^[a-z0-9-]{6,32}$/.test(newCode)) { toast("Enter a valid link code"); return; }
@@ -3912,6 +4484,7 @@
       }
       function handleLaunchQuery(searchStr) {
         var qs = new URLSearchParams(searchStr || window.location.search);
+        var accountResult = qs.get("account");
         var qTab = qs.get("tab");
         var conn = qs.get("connected");
         var aErr = qs.get("auth_err");
@@ -3920,7 +4493,11 @@
         var qDate = qs.get("date");
         if (qTab === "Flights" || qGrab || qNum) { state.tab = "Flights"; state.setupDone = true; }
         if (qGrab || qNum || qDate) _pendingGrab = { grab: qGrab || "", num: qNum || "", date: qDate || "" };
-        if (conn || aErr || qTab || qGrab || qNum) {
+        if (accountResult) {
+          state.tab = "Settings";
+          if (accountResult === "failed") accountNotice = "Sign-in didn’t complete. Try again when you’re ready.";
+        }
+        if (accountResult || conn || aErr || qTab || qGrab || qNum) {
           try { window.history.replaceState({}, "", window.location.pathname + window.location.hash); } catch (_) {}
         }
         if (conn === "google") setTimeout(function () { toast("Gmail connected — your flights will auto-import"); }, 300);
@@ -3929,9 +4506,26 @@
         else if (aErr) setTimeout(function () { toast("Sign-in cancelled — no changes made"); }, 300);
       }
 
+      var appWorkerRegistration = null;
+      var appUpdateReady = false;
+      var lastAppUpdateCheck = 0;
+      function checkAppUpdate() {
+        if (!appWorkerRegistration || !navigator.onLine || Date.now() - lastAppUpdateCheck < 300000) return;
+        lastAppUpdateCheck = Date.now();
+        appWorkerRegistration.update().catch(function () {});
+      }
+
       if ("serviceWorker" in navigator) {
+        var hadAppController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+          if (hadAppController) appUpdateReady = true;
+          hadAppController = !!navigator.serviceWorker.controller;
+        });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js").catch(function () {});
+          navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (registration) {
+            appWorkerRegistration = registration;
+            checkAppUpdate();
+          }).catch(function () {});
         });
         if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
           navigator.serviceWorker.addEventListener("message", function (ev) {
@@ -3947,18 +4541,20 @@
         }
       }
 
-      function startApp() {
+      async function startApp() {
         handleLaunchQuery();
         render();
         tryOpenPendingGrab();
         refreshAuthStatus();
+        await refreshAccount();
 
         /* Silent background sync on startup */
         if (navigator.onLine && state.syncCode) {
-          fetch("./api/state/" + encodeURIComponent(state.syncCode))
+          var deviceCode = state.syncCode;
+          if (!accountProfile) fetch("./api/state/" + encodeURIComponent(deviceCode))
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (doc) {
-              if (doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
+              if (!accountProfile && state.syncCode === deviceCode && doc && doc.state && doc.state.roster && Number(doc.updatedAt) > Number(state.updatedAt || 0)) {
                 state = Object.assign(freshState(), doc.state, { syncCode: state.syncCode, updatedAt: doc.updatedAt });
                 save(true);
                 render();
@@ -3975,13 +4571,14 @@
       var lastFlightCheck = { code: "", time: 0 };
       async function refreshDeviceFlights() {
         var code = state.syncCode;
+        var profileId = accountProfile?.id;
         if (!navigator.onLine || !code || (lastFlightCheck.code === code && Date.now() - lastFlightCheck.time < 300000)) return;
         lastFlightCheck = { code: code, time: Date.now() };
         try {
           var response = await fetch("./api/flights/" + encodeURIComponent(code), { cache: "no-store" });
           if (!response.ok) return;
           var data = await response.json();
-          if (state.syncCode !== code || !Array.isArray(data.flights)) return;
+          if (state.syncCode !== code || accountProfile?.id !== profileId || !Array.isArray(data.flights)) return;
           var added = false;
           data.flights.forEach(function (flight) {
             if (!flight || state.flights.some(function (existing) {
@@ -4004,6 +4601,7 @@
         document.getElementById("mob-nav").hidden = sampleOpen;
 
         if (sampleOpen) {
+          applyTheme();
           renderSampleSwing();
           document.getElementById("sample-help").innerHTML = renderFAQ();
           document.getElementById("sample-setup").hidden = state.setupDone || state.tab !== "Today";
@@ -4019,11 +4617,18 @@
 
       window.addEventListener("hashchange", showCurrentView);
       window.addEventListener("online", function () {
-        if (appStarted && document.getElementById("sample-swing").hidden) refreshDeviceFlights();
+        if (appStarted && document.getElementById("sample-swing").hidden) refreshAccount().then(refreshDeviceFlights);
       });
       document.addEventListener("visibilitychange", function () {
-        if (!document.hidden && appStarted && document.getElementById("sample-swing").hidden) {
-          refreshDeviceFlights();
+        if (document.hidden) return;
+        if (appUpdateReady && navigator.onLine && !accountWrite && !modalRoot.classList.contains("open") &&
+            !document.activeElement?.matches("input, textarea, select, [contenteditable=true]")) {
+          window.location.reload();
+          return;
+        }
+        checkAppUpdate();
+        if (appStarted && document.getElementById("sample-swing").hidden) {
+          refreshAccount().then(refreshDeviceFlights);
           if (state.tab === "Today") render();
         }
       });

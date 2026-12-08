@@ -30,6 +30,10 @@
   "ai": {
     "binding": "AI"
   },
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT_SYNC", "class_name": "AccountSync" }]
+  },
+  "migrations": [{ "tag": "account-sync-v1", "new_sqlite_classes": ["AccountSync"] }],
   "kv_namespaces": [
     {
       "binding": "SWINGMATE_KV",

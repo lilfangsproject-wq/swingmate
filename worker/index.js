@@ -1,4 +1,6 @@
 // SwingMate Cloudflare Worker — Static Assets, Silent Sync, Email Routing & Lock-Screen Alerts
+import { handleAccount, isAccountCallback } from "./accounts.mjs";
+export { AccountSync } from "./accounts.mjs";
 const MAX_EMAIL_BYTES = 512 * 1024;
 const MAX_STATE_BYTES = 256 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -772,6 +774,7 @@ export default {
   // HTTP handler: API routes + Static Assets fallback
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/account/") || isAccountCallback(url)) return handleAccount(request, url, env);
     if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
       return json({ ok: true });
     }
