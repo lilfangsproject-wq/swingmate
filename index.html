@@ -453,9 +453,19 @@
       border: 1px solid var(--border);
       background: var(--input-bg);
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: max(16px, 1rem);
     }
     textarea { min-height: 4.8rem; resize: vertical; }
+
+    /* Keep Safari from zooming editable controls, including on iPhones in landscape. */
+    @media (any-pointer: coarse) {
+      html { touch-action: manipulation; }
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+      select, textarea, [contenteditable]:not([contenteditable="false"]) {
+        font-size: max(16px, 1rem);
+        touch-action: manipulation;
+      }
+    }
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
@@ -640,7 +650,6 @@
 
     @media (max-width: 820px) {
       .shell { grid-template-columns: 1fr; }
-      input[type="text"], input[type="number"], input[type="date"], input[type="time"], select, textarea { font-size: 16px; }
       aside { display: none; }
       main { padding: calc(1rem + env(safe-area-inset-top)) 0.9rem calc(6.5rem + env(safe-area-inset-bottom)); }
       .span-8, .span-7, .span-6, .span-5, .span-4 { grid-column: span 12; }
@@ -1211,13 +1220,11 @@
       function alignRosterToFlights() {
         var roster = state.roster;
         if (!["same-day", "next-day"].includes(roster.flightRosterMode)) return false;
-        var home = String(roster.homeAirport || "").toUpperCase();
-        var site = String(roster.siteAirport || "").toUpperCase();
         var lead = roster.flightRosterMode === "next-day" ? 1 : 0;
         var today = todayISO();
         var cycle = getRosterCycleStats(roster).cyc;
         var starts = state.flights.filter(function (flight) {
-          return flight && flight.direction === "in" && (!home || flight.origin === home) && (!site || flight.destination === site);
+          return isRosterFlyIn(flight, roster);
         }).map(function (flight) {
           return isCalendarDate(flight.arrivalDate) && flight.arrivalDate >= flight.departureDate ? flight.arrivalDate : flight.departureDate;
         }).filter(isCalendarDate).map(function (date) { return addDays(date, lead); }).sort();
@@ -1226,6 +1233,14 @@
         if (!start || roster.startDate === start) return false;
         roster.startDate = start;
         return true;
+      }
+
+      function isRosterFlyIn(flight, roster) {
+        var home = String(roster.homeAirport || "").toUpperCase();
+        var site = String(roster.siteAirport || "").toUpperCase();
+        return flight && flight.direction === "in" && isCalendarDate(flight.departureDate) &&
+          (!home || String(flight.origin || "").toUpperCase() === home) &&
+          (!site || String(flight.destination || "").toUpperCase() === site);
       }
 
       function uid() { return Math.random().toString(36).slice(2, 9); }
@@ -2873,6 +2888,9 @@
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>' + esc(mName) + '</h2><div style="display:flex;gap:0.35rem;"><button type="button" class="btn btn-secondary btn-sm" id="c-prev">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next">→</button></div></div>' +
             '<div class="cal-grid">' + cells + '</div>' +
+            (alignMode === "manual" && state.flights.some(function (f) { return isRosterFlyIn(f, state.roster); })
+              ? '<button type="button" class="btn btn-secondary btn-sm" id="start-after-arrival">Fly in early? Start work next day</button>'
+              : '') +
             (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
             '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
               '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + selDayLabel + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
@@ -3410,6 +3428,12 @@
         if (e.target.id === "c-prev") { state.ui.calMonth--; if (state.ui.calMonth<0){state.ui.calMonth=11;state.ui.calYear--;} render(); return; }
         if (e.target.id === "c-next") { state.ui.calMonth++; if (state.ui.calMonth>11){state.ui.calMonth=0;state.ui.calYear++;} render(); return; }
         if (e.target.id === "c-now") { var n=new Date(); state.ui.calYear=n.getFullYear(); state.ui.calMonth=n.getMonth(); state.ui.selectedDay=todayISO(); render(); return; }
+        if (e.target.id === "start-after-arrival") {
+          state.roster.flightRosterMode = "next-day";
+          save(); render();
+          toast("Work will start the day after a matching fly-in");
+          return;
+        }
 
         var cd = e.target.closest("[data-day]");
         if (cd) { state.ui.selectedDay = cd.getAttribute("data-day"); render(); return; }
