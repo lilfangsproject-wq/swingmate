@@ -1,28 +1,35 @@
-const MONEY = "(?:\\$\\s*)?(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)";
+const MONEY = "(?:\\$\\s*)?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,4})?)";
 const LABELS = {
-  hourlyRate: "base hourly rate|ordinary hourly rate|hourly rate",
+  hourlyRate: "base hourly rate|ordinary hourly rate|hourly pay rate|hourly rate|rate per hour",
   flatDayRate: "flat day rate|daily rate|day rate",
   annualSalary: "annual base salary|annual salary|salary per annum",
-  gross: "gross pay|total gross pay|total gross",
-  net: "net pay|take.home pay|amount paid"
+  gross: "gross pay|total gross pay|total gross|gross earnings",
+  net: "net pay|take.home pay|amount paid|net earnings|net payment"
 };
 
 export function extractPayFigures(text) {
   const candidates = Object.fromEntries(Object.keys(LABELS).map(key => [key, new Set()]));
+  const rateRow = "(?:ordinary(?: hours| time| earnings| pay)?|base(?: hours| rate| pay)|normal hours|standard hours|regular hours|ordinary time earnings)";
+  const suffix = "(?:\\s*(?:AUD|per hour|\\/hr|per day|\\/day|per annum|p\\.a\\.))?";
   const labels = Object.entries(LABELS).map(([key, label]) =>
-    [key, new RegExp(`^(?:${label})\\s*[:=]?\\s*${MONEY}(?:\\s*(?:AUD|per hour|\\/hr|per day|\\/day|per annum|p\\.a\\.))?\\s*$`, "i")]
+    [key, new RegExp(`^(?:${label})\\s*[:=]?\\s*(?:${MONEY}${suffix})?$`, "i")]
   );
-  const ordinary = new RegExp(`^(?:ordinary hours|ordinary time|base hours)\\s+${MONEY}\\s+${MONEY}\\s+${MONEY}$`, "i");
+  const amountOnly = new RegExp(`^${MONEY}${suffix}$`, "i");
+  const ordinary = new RegExp(`^${rateRow}\\s+${MONEY}(?:\\s*(?:hours?|hrs?))?\\s+${MONEY}\\s+${MONEY}(?:\\s|$)`, "i");
   const value = amount => Number(amount.replace(/,/g, ""));
-  for (const raw of String(text).split(/\r?\n/)) {
-    const line = raw.trim().replace(/\s+/g, " ");
+  const lines = String(text).split(/\r?\n/).map(line =>
+    line.trim().replace(/[|¦]/g, " ").replace(/\s+/g, " ")
+  ).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     for (const [key, pattern] of labels) {
       const matched = pattern.exec(line);
-      if (matched && value(matched[1]) > 0 && value(matched[1]) <= 10000000) candidates[key].add(value(matched[1]));
+      const amount = matched && (matched[1] || amountOnly.exec(lines[i + 1] || "")?.[1]);
+      if (amount && value(amount) > 0 && value(amount) <= 10000000) candidates[key].add(value(amount));
     }
     const row = ordinary.exec(line);
     if (row) {
-      const [hours, rate, total] = row.slice(1).map(value);
+      const [hours, rate, total] = row.slice(1, 4).map(value);
       if (hours > 0 && rate > 0 && rate <= 10000 && Math.abs(hours * rate - total) <= 0.02) {
         candidates.hourlyRate.add(rate);
       }
@@ -39,6 +46,7 @@ async function scanImage(source, onProgress) {
   let worker;
   let timer;
   let expired = false;
+  let first = "";
   let rejectWorker;
   const failure = new Promise((_, reject) => { rejectWorker = reject; });
   const scan = async () => {
@@ -53,13 +61,21 @@ async function scanImage(source, onProgress) {
       }
     });
     if (expired) { await worker.terminate(); return ""; }
-    await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.AUTO });
-    return (await worker.recognize(source)).data.text;
+    await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.AUTO, preserve_interword_spaces: "1" });
+    first = (await worker.recognize(source)).data.text;
+    const figures = extractPayFigures(first);
+    if (figures.hourlyRate || figures.flatDayRate || figures.annualSalary) return first;
+    await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.SINGLE_BLOCK });
+    const second = (await worker.recognize(source)).data.text;
+    return first.trim() === second.trim() ? first : [first, second].join("\n\n");
   };
   try {
     return await Promise.race([scan(), failure, new Promise((_, reject) => {
       timer = setTimeout(() => { expired = true; reject(new Error("Photo scan timed out.")); }, 45000);
     })]);
+  } catch (error) {
+    if (first.trim()) return first;
+    throw error;
   } finally {
     clearTimeout(timer);
     if (worker) await worker.terminate();
@@ -87,15 +103,24 @@ async function readPhoto(file, onProgress) {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return extractPayFigures(await scanImage(canvas, onProgress));
+    return await scanImage(canvas, onProgress);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
+export async function readPayslipDocument(file, onProgress) {
+  const text = await readPayslipText(file, onProgress);
+  return { figures: extractPayFigures(text), text };
+}
+
 export async function readPayslip(file, onProgress) {
+  return (await readPayslipDocument(file, onProgress)).figures;
+}
+
+async function readPayslipText(file, onProgress) {
   if (file.size > 20 * 1024 * 1024) throw new Error("Choose a payslip under 20 MB.");
-  if (/\.txt$/i.test(file.name) || file.type === "text/plain") return extractPayFigures(await file.text());
+  if (/\.txt$/i.test(file.name) || file.type === "text/plain") return file.text();
   const isImage = /\.(png|jpe?g|heic|heif|webp|avif)$/i.test(file.name) ||
     /^image\/(png|jpeg|heic|heif|webp|avif)$/.test(file.type);
   if (isImage) return readPhoto(file, onProgress);
@@ -119,8 +144,9 @@ export async function readPayslip(file, onProgress) {
       const content = await (await doc.getPage(i)).getTextContent();
       pages.push(content.items.map(item => (item.str || "") + (item.hasEOL ? "\n" : " ")).join(""));
     }
-    const figures = extractPayFigures(pages.join("\n"));
-    if (Object.keys(figures).length || pages.some(text => text.trim().length > 80)) return figures;
+    const text = pages.join("\n");
+    const figures = extractPayFigures(text);
+    if (Object.keys(figures).length || pages.some(pageText => pageText.trim().length > 80)) return text;
     if (doc.numPages > 4) throw new Error("Choose a scanned payslip with four pages or fewer.");
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
@@ -130,7 +156,7 @@ export async function readPayslip(file, onProgress) {
       await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
       pages[i - 1] = await scanImage(canvas, progress => onProgress?.((i - 1 + progress) / doc.numPages));
     }
-    return extractPayFigures(pages.join("\n"));
+    return pages.join("\n");
   } finally {
     await loading.destroy();
   }
