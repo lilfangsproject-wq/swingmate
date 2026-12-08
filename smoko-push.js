@@ -20,7 +20,8 @@ window.SwingMateSmoko = (() => {
   function current() {
     try {
       const record = JSON.parse(localStorage.getItem(scheduleKey));
-      return record?.at > Date.now() ? record : null;
+      const next = (record?.times || [record?.at]).find(at => at > Date.now());
+      return next ? {...record, at: next} : null;
     } catch { return null; }
   }
 
@@ -34,7 +35,7 @@ window.SwingMateSmoko = (() => {
     return data;
   }
 
-  async function schedule({ at, shiftDate }) {
+  async function schedule({ at, times = [at], shiftDate }) {
     const hint = guidance();
     if (hint) throw new Error(hint);
     if (!Number.isSafeInteger(at) || at <= Date.now()) throw new Error("Choose a shift with an upcoming break.");
@@ -53,8 +54,8 @@ window.SwingMateSmoko = (() => {
     }
     let token = localStorage.getItem(tokenKey);
     if (!token) { token = crypto.randomUUID(); localStorage.setItem(tokenKey, token); }
-    await change("PUT", token, { at, shiftDate, subscription });
-    const record = { at, shiftDate };
+    await change("PUT", token, { at, times, shiftDate, subscription });
+    const record = { at, times, shiftDate };
     localStorage.setItem(scheduleKey, JSON.stringify(record));
     return record;
   }

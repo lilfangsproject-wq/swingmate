@@ -401,15 +401,17 @@ export class SmokoReminder {
       });
       return json({ ok: true });
     }
-    const { at, shiftDate, subscription } = await request.json();
+    const { at, times = [at], shiftDate, subscription } = await request.json();
     const shiftStart = Date.parse(`${shiftDate}T00:00:00Z`);
-    if (!Number.isSafeInteger(at) || at <= Date.now() || at > Date.now() + 60 * 86400000 ||
+    if (!Array.isArray(times) || !times.length || times.length > 3 || times[0] !== at ||
+        times.some((t,i) => !Number.isSafeInteger(t) || t <= Date.now() || t > Date.now() + 60 * 86400000 ||
+          (i > 0 && t <= times[i-1]) || t < shiftStart - 14 * 3600000 || t > shiftStart + 60 * 3600000) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(shiftDate) || !Number.isFinite(shiftStart) ||
         new Date(shiftStart).toISOString().slice(0, 10) !== shiftDate ||
         at < shiftStart - 14 * 3600000 || at > shiftStart + 60 * 3600000 ||
         !validSmokoSubscription(subscription)) return json({ error: "Invalid shift, break time or push subscription." }, 400);
     await this.storage.transaction(async tx => {
-      await tx.put("pending", { at, shiftDate, subscription });
+      await tx.put("pending", { at, remaining: times.slice(1), shiftDate, subscription });
       await tx.setAlarm(at);
     });
     return json({ ok: true, at, shiftDate });
@@ -421,7 +423,11 @@ export class SmokoReminder {
       const pending = await tx.get("pending");
       if (!pending) return;
       if (pending.at > Date.now()) { await tx.setAlarm(pending.at); return; }
-      await tx.delete("pending");
+      const [next, ...remaining] = pending.remaining || [];
+      if (next) {
+        await tx.put("pending", {...pending, at: next, remaining});
+        await tx.setAlarm(next);
+      } else await tx.delete("pending");
       return pending;
     });
     if (!reminder) return;

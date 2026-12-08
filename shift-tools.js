@@ -10,15 +10,20 @@ globalThis.ShiftTools = (() => {
   const inside = (start, end, time) => end > start ? time >= start && time < end :
     time >= start || time < end;
 
+  function breakTimes(hours, kind) {
+    return [hours[kind + "Smoko"] ?? hours.smoko, hours[kind + "Smoko2"], hours[kind + "Smoko3"]].filter(Boolean);
+  }
+
   // Empty day/night rows are allowed; never fill in an unspecified shift.
   function validateHours(hours) {
     for (const kind of ["day", "night"]) {
       const start = hours[kind + "Start"], end = hours[kind + "End"];
-      const smoko = hours[kind + "Smoko"];
-      if (!start && !end && !smoko) continue;
+      const breaks = breakTimes({...hours, smoko: ""}, kind);
+      if (!start && !end && !breaks.length) continue;
       if (!clock.test(start) || !clock.test(end) || start === end)
         return `Set different ${kind} shift start and finish times.`;
-      if (smoko && (!clock.test(smoko) || !inside(start, end, smoko)))
+      if (new Set(breaks).size !== breaks.length) return `Choose different ${kind} break times.`;
+      if (breaks.some(t => !clock.test(t) || !inside(start, end, t)))
         return `Set ${kind} smoko during the shift.`;
     }
     return "";
@@ -70,10 +75,9 @@ globalThis.ShiftTools = (() => {
       const startMs = site.instant(date, start);
       const endMs = site.instant(end < start ? nextDate : date, end);
       if (startMs === null || endMs === null || endMs <= now || endMs <= startMs) continue;
-      const smoko = hours[kind + "Smoko"] ?? hours.smoko;
-      const smokoMs = clock.test(smoko) && inside(start, end, smoko)
-        ? site.instant(smoko < start ? nextDate : date, smoko) : null;
-      shifts.push({ date, kind, start, end, startMs, endMs, smokoMs });
+      const breaks = breakTimes(hours, kind).filter(t => clock.test(t) && inside(start, end, t))
+        .map(t => site.instant(t < start ? nextDate : date, t)).filter(Number.isFinite).sort((a,b) => a-b);
+      shifts.push({ date, kind, start, end, startMs, endMs, breaks });
     }
     return { today, shifts, missingHours, through: shiftDate(today, days - 1) };
   }
@@ -83,28 +87,30 @@ globalThis.ShiftTools = (() => {
     const next = plan.shifts.find(s => s.startMs > now);
     const shift = active || next || null;
     const target = active ? active.endMs : next?.startMs;
-    const smokoMs = plan.shifts.reduce((best, s) => s.smokoMs != null && s.smokoMs >= now &&
-      (best == null || s.smokoMs < best) ? s.smokoMs : best, null);
+    const smokoMs = reminders(plan, now)[0]?.smokoMs;
     return { phase: active ? "working" : next ? "upcoming" : plan.missingHours ? "unconfigured" : "off",
       shift, shiftRemainingMs: shift ? target - now : null, smokoRemainingMs: smokoMs == null ? null : smokoMs - now };
   }
 
   const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   function reminders(plan, now = Date.now()) {
-    return plan.shifts.filter(s => s.smokoMs !== null && s.smokoMs >= now);
+    return plan.shifts.flatMap(s => s.breaks.filter(at => at >= now).map(smokoMs => ({date:s.date, kind:s.kind, smokoMs}))).sort((a,b) => a.smokoMs-b.smokoMs);
   }
   // Bind to the chosen shift's reminder button. The adapter owns consent, subscription
   // and delivery; propagate rejection so the caller can offer the calendar alternative.
   async function requestSmokoPush(plan, date, subscribe, now = Date.now()) {
     const shift = reminders(plan, now).find(s => s.date === date);
     if (!shift) throw RangeError("No upcoming smoko on this shift.");
-    return subscribe({ date: shift.date, smokoMs: shift.smokoMs, kind: shift.kind });
+    return subscribe({ date, smokoMs: shift.smokoMs, times: shiftTimes(plan, date, now), kind: shift.kind });
+  }
+  function shiftTimes(plan, date, now) {
+    return reminders(plan, now).filter(s => s.date === date).map(s => s.smokoMs);
   }
   function smokoICS(plan, now = Date.now(), date) {
     const shifts = reminders(plan, now).filter(s => date === undefined || s.date === date);
     if (!shifts.length) throw RangeError("No upcoming smoko alarms. Check your shift and smoko times.");
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwingMate//Smoko//EN", "CALSCALE:GREGORIAN"];
-    for (const s of shifts) lines.push("BEGIN:VEVENT", `UID:smoko-${s.date}@swingmate`,
+    for (const s of shifts) lines.push("BEGIN:VEVENT", `UID:smoko-${s.date}-${s.smokoMs}@swingmate`,
       `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(s.smokoMs)}`, "DURATION:PT1M",
       "SUMMARY:SwingMate smoko", "BEGIN:VALARM", "TRIGGER:PT0S", "ACTION:DISPLAY",
       "DESCRIPTION:Time for smoko", "END:VALARM", "END:VEVENT");
@@ -155,9 +161,9 @@ globalThis.ShiftTools = (() => {
     panel.className = "tile span-12 action-stack";
     panel.dataset.shiftTools = "";
     const timeRow = kind => `<fieldset class="field"><legend>${kind === "day" ? "Day" : "Night"} shift</legend>
-      <div class="grid-2">${["Start", "End", "Smoko"].map(field =>
-        `<label class="field">${kind === "day" ? "Day" : "Night"} ${field.toLowerCase()}
-         <input type="time" name="${kind}${field}"></label>`).join("")}</div></fieldset>`;
+      <div class="grid-2">${["Start", "End", "Smoko", "Smoko2", "Smoko3"].map(field =>
+        `<label class="field">${kind === "day" ? "Day" : "Night"} ${field.replace("Smoko", "break ").toLowerCase().trimEnd()}${field === "Smoko" ? " 1" : ""}
+         <input type="time" name="${kind}${field}"></label>`).join("")}</div>${kind === "day" ? '<button type="button" class="btn btn-secondary btn-sm" data-break-preset>Use 9 am, noon &amp; 3 pm</button>' : ''}</fieldset>`;
     panel.innerHTML = `<h2>Shift tools</h2><strong data-clock></strong><p data-break></p>
       <button type="button" class="btn btn-secondary btn-sm" data-edit-shift aria-expanded="false" aria-controls="shift-tools-editor">Edit shift tools</button>
       <div id="shift-tools-editor" hidden><section data-settings><h3 tabindex="-1">Shift and smoko times</h3>
@@ -203,6 +209,10 @@ globalThis.ShiftTools = (() => {
     for (const input of hoursForm.querySelectorAll("input"))
       input.value = hours[input.name] ?? (input.name === "daySmoko" ? hours.smoko || "" : "");
 
+    find("break-preset").onclick = () => {
+      ["09:00", "12:00", "15:00"].forEach((time, i) => field(hoursForm, ["daySmoko", "daySmoko2", "daySmoko3"][i]).value = time);
+      status("Three day breaks selected. Save shift times to apply.");
+    };
     let plan, zone, instantFormat, selectedDate, choiceKey, busy = false;
     function refreshPlan() {
       try {
@@ -230,7 +240,7 @@ globalThis.ShiftTools = (() => {
       const key = breaks[0]?.smokoMs ?? "";
       if (key !== choiceKey) {
         const prior = choices.value;
-        choices.replaceChildren(...breaks.map(s => new Option(`${s.date} ${s.kind} shift · ${instantFormat.format(s.smokoMs)}`, s.date)));
+        choices.replaceChildren(...Array.from(new Set(breaks.map(s => s.date)), date => new Option(`${date} · ${shiftTimes(plan, date, now).length} upcoming break(s)`, date)));
         if (breaks.some(s => s.date === prior)) choices.value = prior;
         if (!breaks.length) choices.add(new Option("No upcoming break", ""));
         choiceKey = key;
@@ -238,7 +248,7 @@ globalThis.ShiftTools = (() => {
       const push = globalThis.SwingMateSmoko;
       const current = push?.current();
       const hint = push ? push.guidance() : "Web Push is unavailable here.";
-      find("guidance").textContent = hint || "One reminder for this shift. Delivery time is approximate; update or cancel here if your shift changes.";
+      find("guidance").textContent = hint || "Remind me at each remaining break on this shift. Delivery time is approximate; update or cancel here if your shift changes.";
       find("current").textContent = current ? `Device reminder: ${instantFormat?.format(current.at) || new Date(current.at).toLocaleString()} for the ${current.shiftDate} shift.` : "No device reminder scheduled.";
       find("push").textContent = current ? "Replace device reminder" : "Set device reminder";
       find("push").disabled = !!hint || busy || !breaks.length;
@@ -324,7 +334,7 @@ globalThis.ShiftTools = (() => {
       try {
         const push = globalThis.SwingMateSmoko;
         if (cancel) await push.cancel();
-        else await requestSmokoPush(plan, choices.value, s => push.schedule({ at: s.smokoMs, shiftDate: s.date }));
+        else await requestSmokoPush(plan, choices.value, s => push.schedule({ at: s.smokoMs, times: s.times, shiftDate: s.date }));
         status(cancel ? "Device reminder canceled." : "Device reminder scheduled.");
       } catch (error) { status(`${error.message} You can also download a calendar alarm.`); }
       finally { busy = false; if (panel.isConnected) tick(); }
