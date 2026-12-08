@@ -3,3 +3,13 @@
 worker
 wrangler.jsonc
 .assetsignore
+icon-concepts
+*.plane-backup.png
+chrome-seat-assist
+node_modules
+*.md
+*.log
+*.patch
+.gitignore
+.DS_Store
+package*.json
