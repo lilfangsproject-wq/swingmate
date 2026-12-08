@@ -72,7 +72,7 @@ async function googleCallback(request, url, env) {
   const clearFlow = cookie(FLOW_COOKIE, "", 0);
   const [state, verifier] = readCookie(request, FLOW_COOKIE).split(".");
   const code = url.searchParams.get("code");
-  const fail = () => redirect(`${url.origin}/?v=39&account=failed`, [clearFlow]);
+  const fail = () => redirect(`${url.origin}/?v=41&account=failed`, [clearFlow]);
   if (!state || state !== url.searchParams.get("state") || !/^[a-f0-9]{64}$/.test(verifier || "") || !code) return fail();
   try {
     const exchange = await fetch("https://oauth2.googleapis.com/token", {
@@ -104,7 +104,7 @@ async function googleCallback(request, url, env) {
       headers: { Authorization: await hash(session) }
     });
     if (!saved.ok) return fail();
-    return redirect(`${url.origin}/?v=39&account=ready`, [clearFlow, cookie(SESSION_COOKIE, `${id}.${session}`, SESSION_TTL)]);
+    return redirect(`${url.origin}/?v=41&account=ready`, [clearFlow, cookie(SESSION_COOKIE, `${id}.${session}`, SESSION_TTL)]);
   } catch {
     return fail();
   }
