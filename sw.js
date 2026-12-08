@@ -1,4 +1,4 @@
-const CACHE = "swingmate-v31";
+const CACHE = "swingmate-v32";
 const CORE = ["./", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./payslip.mjs"];
 /* Optional: a failure here (or a redirect, e.g. /iphone-sharing.html -> /iphone-sharing) must not break install. */
 const OPTIONAL = ["./iphone-sharing", "./privacy", "./fonts/inter-latin-wght-normal.woff2", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];
@@ -55,8 +55,8 @@ self.addEventListener("push", e => {
   e.waitUntil(
     self.registration.showNotification(data.title || "SwingMate", {
       body: data.body || "",
-      icon: "./icon-192.png?v=7",
-      badge: "./icon-192.png?v=7",
+      icon: "./icon-192.png?v=8",
+      badge: "./icon-192.png?v=8",
       data: { url: data.url || "/" }
     })
   );
