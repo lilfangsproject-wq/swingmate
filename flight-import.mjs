@@ -3,7 +3,7 @@ const AIRLINES = {
   QQ: "Alliance", TL: "Airnorth", XR: "Maroomba"
 };
 const KNOWN_AIRPORTS = /\b(PER|KTA|PHE|ZNE|PBO|BME|KGI|LEA|GTE|KNX|ADL|BNE|SYD|MEL|DRW|TSV|MKY|ROK|ISA)\b/g;
-const FLIGHT_NUMBER = /\b(QF|VA|JQ|ZL|QQ|TL|XR)\s?(\d{2,4})\b/i;
+const FLIGHT_NUMBER = /\b(QF|VA|JQ|ZL|QQ|TL|XR)\s*(\d{1,4})\b/i;
 const FLIGHT_NUMBERS = new RegExp(FLIGHT_NUMBER.source, "gi");
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const AIRPORT_ZONES = {
@@ -74,13 +74,16 @@ function parseSingleFlight(text, departure, arrival) {
   if (!number) return null;
   const route = clean.match(/\(([A-Z]{3})\)\s*(?:->|→|-|to)\s*[^()]*\(([A-Z]{3})\)/) ||
     clean.match(/\b([A-Z]{3})\s*(?:->|→|-|to)\s*([A-Z]{3})\b/) || [null, ...(clean.match(KNOWN_AIRPORTS) || [])];
-  const times = clean.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g) || [];
+  const times = [...clean.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)(?!\d)(?:\s*([AP]M)\b)?/gi)].map(([, h, m, meridiem]) => {
+    const hour = meridiem ? Number(h) % 12 + (meridiem.toUpperCase() === "PM" ? 12 : 0) : Number(h);
+    return `${String(hour).padStart(2, "0")}:${m}`;
+  });
   const leave = calendarLocal(departure, route[1]);
   const land = calendarLocal(arrival, route[2]);
   return booking({
     number: number[1] + number[2], origin: route[1], destination: route[2],
-    departureDate: leave?.date || dateFromText(clean), departureTime: leave?.time || times[0]?.padStart(5, "0"),
-    arrivalDate: land?.date, arrivalTime: land?.time || times[1]?.padStart(5, "0"),
+    departureDate: leave?.date || dateFromText(clean), departureTime: leave?.time || times[0],
+    arrivalDate: land?.date, arrivalTime: land?.time || times[1],
     pnr: bookingReference(clean)
   });
 }
@@ -180,4 +183,36 @@ export function readScreenshotFlights(response) {
     if (flight) unique.set(flightLegKey(flight), flight);
   }
   return [...unique.values()];
+}
+
+export function readFlightScreenshotText(raw, today) {
+  const airports = { Perth: "PER", Karratha: "KTA", "Port Hedland": "PHE", Newman: "ZNE", "Paraburdoo": "PBO",
+    Broome: "BME", Kalgoorlie: "KGI", Learmonth: "LEA", "Groote Eylandt": "GTE", Kununurra: "KNX" };
+  const heading = /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*[,\s]+)?(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:[,\s]+(20\d{2}))?$/i;
+  const inferredYear = Number(today.slice(0, 4));
+  const blocks = [[]];
+  for (const line of String(raw || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean)) {
+    const date = heading.exec(line);
+    if (date) {
+      const day = dateFromText(`${date[1]} ${date[2]} ${date[3] || inferredYear}`);
+      const next = !date[3] && day < today ? `${inferredYear + 1}${day.slice(4)}` : day;
+      blocks.push([next]);
+    } else {
+      blocks.at(-1).push(line);
+    }
+  }
+  const flights = new Map();
+  for (const block of blocks) {
+    let text = block.join("\n");
+    for (const [city, code] of Object.entries(airports)) {
+      const name = new RegExp(`\\b${city}\\b(?!\\s*\\(?${code}\\b)`, "gi");
+      text = text.replace(name, code);
+    }
+    const date = validDate(block[0]) ? block[0] : "";
+    // Use the date heading only within its own card, including when the flight number is last.
+    const parsed = date && [...text.matchAll(FLIGHT_NUMBERS)].length === 1
+      ? [parseSingleFlight(text)].filter(Boolean) : extractFlightsFromText(date ? text.slice(date.length + 1) : text);
+    for (const flight of parsed) flights.set(flightLegKey(flight), { ...flight, source: "screenshot" });
+  }
+  return [...flights.values()];
 }
