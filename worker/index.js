@@ -774,7 +774,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("google", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=45&tab=Flights&connected=google`, 302);
+      return Response.redirect(`${url.origin}/?v=46&tab=Flights&connected=google`, 302);
     }
 
     // OAuth: Start Microsoft / Outlook
@@ -839,7 +839,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("microsoft", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=45&tab=Flights&connected=microsoft`, 302);
+      return Response.redirect(`${url.origin}/?v=46&tab=Flights&connected=microsoft`, 302);
     }
 
     // OAuth status: GET /api/auth/status/:syncCode
