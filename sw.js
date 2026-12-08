@@ -1,11 +1,12 @@
-const CACHE = "swingmate-v40";
-const CORE = ["./?v=40", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./payslip.mjs?v=40"];
+const CACHE = "swingmate-v41";
+const CORE = ["./?v=41", "./manifest.json?v=41", "./icon-192.png?v=41", "./icon-512.png?v=41", "./apple-touch-icon.png?v=41",
+  "./icon-maskable-512.png?v=41", "./payslip.mjs?v=41", "./flight-import.mjs?v=41"];
 /* Optional: a failure here (or a redirect, e.g. /iphone-sharing.html -> /iphone-sharing) must not break install. */
 const OPTIONAL = ["./iphone-sharing", "./privacy", "./fonts/inter-latin-wght-normal.woff2", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs"];
 
-/* Keep the reader version paired with its page. Other static entries share one key per path. */
+/* Keep versioned modules paired with their page. Other static entries share one key per path. */
 function cacheKey(url) {
-  if (url.pathname.endsWith("/payslip.mjs")) return new Request(url.href);
+  if (url.pathname.endsWith(".mjs")) return new Request(url.href);
   return new Request(url.origin + url.pathname);
 }
 
@@ -58,8 +59,8 @@ self.addEventListener("push", e => {
   e.waitUntil(
     self.registration.showNotification(data.title || "SwingMate", {
       body: data.body || "",
-      icon: "./icon-192.png?v=7",
-      badge: "./icon-192.png?v=7",
+      icon: "./icon-192.png?v=41",
+      badge: "./icon-192.png?v=41",
       data: { url: data.url || "/" }
     })
   );

@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SwingMate">
-  <link rel="manifest" href="./manifest.json?v=8">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=7">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7">
+  <link rel="manifest" href="./manifest.json?v=41">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=41">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=41">
   <style>
     @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2"); }
   </style>
@@ -916,7 +916,7 @@
     <aside>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-<img src="./icon-192.png?v=7" alt="SwingMate" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
+          <img src="./icon-192.png?v=41" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;">
         </div>
         <div>
           <div class="brand-name">SwingMate</div>
@@ -1303,13 +1303,15 @@
       function autoConfigureFromFlights(flights) {
         if (!Array.isArray(flights) || flights.length === 0) return false;
         var sorted = flights.slice().sort(function (a, b) { return (a.departureDate || "").localeCompare(b.departureDate || ""); });
-        var flyIn = sorted.find(function (f) { return f.direction === "in"; }) || sorted[0];
+        var flyIn = sorted.find(function (f) { return rosterFlightDirection(f) === "in"; });
+        var home = flyIn ? flyIn.origin : sorted[0].destination;
+        var site = flyIn ? flyIn.destination : sorted[0].origin;
         var changed = false;
 
-        if (flyIn.origin && flyIn.origin.length === 3) { state.roster.homeAirport = flyIn.origin; changed = true; }
-        if (flyIn.destination && flyIn.destination.length === 3 && flyIn.destination !== "SITE") {
-          state.roster.siteAirport = flyIn.destination;
-          if (!state.roster.siteName && FIFO_AIRPORTS[flyIn.destination]) state.roster.siteName = FIFO_AIRPORTS[flyIn.destination];
+        if (home && home.length === 3) { state.roster.homeAirport = home; changed = true; }
+        if (site && site.length === 3) {
+          state.roster.siteAirport = site;
+          if (!state.roster.siteName && FIFO_AIRPORTS[site]) state.roster.siteName = FIFO_AIRPORTS[site];
           changed = true;
         }
         if (changed) {
@@ -1317,6 +1319,90 @@
           save();
         }
         return changed;
+      }
+
+      function rosterFlightDirection(flight) {
+        if (flight.source && state.roster.homeAirport) {
+          if (flight.destination === state.roster.homeAirport) return "out";
+          if (flight.origin === state.roster.homeAirport) return "in";
+        }
+        return flight.direction;
+      }
+
+      function mergeImportedFlights(flights) {
+        var added = [];
+        flights.forEach(function (flight) {
+          if (!flight || !isCalendarDate(flight.departureDate) || state.flights.some(function (existing) {
+            return existing.number === flight.number && existing.departureDate === flight.departureDate &&
+              existing.origin === flight.origin && existing.destination === flight.destination;
+          })) return;
+          state.flights.push(flight);
+          added.push(flight);
+        });
+        return added;
+      }
+
+      function finishFlightImport(flights, onboarding) {
+        flights = flights.filter(function (flight) { return flight && isCalendarDate(flight.departureDate); });
+        if (!flights.length) { toast("No dated flights found. Try the full booking with flight numbers and dates."); return; }
+        var added = mergeImportedFlights(flights);
+        if (onboarding) {
+          state.roster.workMode = "fifo";
+          autoConfigureFromFlights(flights);
+        }
+        state.setupDone = true;
+        var first = nextUpcomingFlight(flights, Date.now()) || flights.slice().sort(function (a, b) {
+          return a.departureDate.localeCompare(b.departureDate);
+        }).pop();
+        var date = parseISO(first.departureDate);
+        state.tab = "Roster";
+        state.ui.calYear = date.getFullYear();
+        state.ui.calMonth = date.getMonth();
+        state.ui.selectedDay = first.departureDate;
+        save(); closeModal(); render();
+        window.scrollTo(0, 0);
+        document.getElementById("p-title").focus({ preventScroll: true });
+        toast(added.length ? "Added " + added.length + (added.length === 1 ? " flight to your roster" : " flights to your roster") :
+          "These flights are already on your roster");
+      }
+
+      async function importBookingText(text) {
+        var originalState = state;
+        try {
+          var parser = await import("./flight-import.mjs?v=41");
+          if (state === originalState) finishFlightImport(parser.extractFlightsFromText(text), false);
+        } catch (_) {
+          if (state === originalState) toast("Couldn’t open the booking file. Try again while online.");
+        }
+      }
+
+      async function importBookingScreenshot(file, onboarding) {
+        var originalState = state;
+        var url = URL.createObjectURL(file);
+        try {
+          toast("Reading all flights in your screenshot…");
+          var image = new Image();
+          image.src = url;
+          await image.decode();
+          var scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          var response = await fetch("./api/parse-screenshot", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ imageDataUrl: canvas.toDataURL("image/jpeg", 0.82) })
+          });
+          if (state !== originalState) return;
+          if (response.status === 422) { finishFlightImport([], onboarding); return; }
+          if (!response.ok) throw new Error();
+          var data = await response.json();
+          if (state === originalState) finishFlightImport(Array.isArray(data.flights) ? data.flights : data.flight ? [data.flight] : [], onboarding);
+        } catch (_) {
+          if (state === originalState) toast("Couldn’t read that screenshot. Try a clearer image or import the booking file.");
+        } finally {
+          URL.revokeObjectURL(url);
+        }
       }
 
       function isCalendarDate(value) {
@@ -1353,7 +1439,7 @@
       function isRosterFlyIn(flight, roster) {
         var home = String(roster.homeAirport || "").toUpperCase();
         var site = String(roster.siteAirport || "").toUpperCase();
-        return flight && flight.direction === "in" && isCalendarDate(flight.departureDate) &&
+        return flight && rosterFlightDirection(flight) === "in" && isCalendarDate(flight.departureDate) &&
           (!home || String(flight.origin || "").toUpperCase() === home) &&
           (!site || String(flight.destination || "").toUpperCase() === site);
       }
@@ -2359,30 +2445,6 @@
         return lines.join("\r\n");
       }
 
-      /* Parse .ics calendar files from CTM / FCM / Airlines */
-      function parseICSFlights(icsText) {
-        var events = (icsText || "").split("BEGIN:VEVENT").slice(1);
-        var found = [];
-        events.forEach(function (ev) {
-          var sum = (ev.match(/SUMMARY[^:]*:([^\r\n]+)/i) || [])[1] || "";
-          var desc = (ev.match(/DESCRIPTION[^:]*:([^\r\n]+)/i) || [])[1] || "";
-          var dtS = (ev.match(/DTSTART[^:]*:(\d{8})T(\d{4})/i) || []);
-          var dtE = (ev.match(/DTEND[^:]*:(\d{8})T(\d{4})/i) || []);
-          var combo = sum + " " + desc;
-          var parsed = parseFlight(combo);
-          if (parsed && dtS.length >= 3) {
-            parsed.departureDate = dtS[1].slice(0,4) + "-" + dtS[1].slice(4,6) + "-" + dtS[1].slice(6,8);
-            parsed.departureTime = dtS[2].slice(0,2) + ":" + dtS[2].slice(2,4);
-            if (dtE.length >= 3) {
-              parsed.arrivalDate = dtE[1].slice(0,4) + "-" + dtE[1].slice(4,6) + "-" + dtE[1].slice(6,8);
-              parsed.arrivalTime = dtE[2].slice(0,2) + ":" + dtE[2].slice(2,4);
-            }
-            found.push(parsed);
-          }
-        });
-        return found;
-      }
-
       /* Check if opened via Partner Share Link (#share=on,off,start,site) */
       function getPartnerShare() {
         var h = window.location.hash || "";
@@ -2404,44 +2466,6 @@
           out.push({ start: s, end: addDays(s, on - 1), rrStart: addDays(s, on), rrEnd: addDays(s, cyc - 1) });
         }
         return out;
-      }
-
-      function parseFlight(text) {
-        var c = (text || "").trim();
-        if (!c) return null;
-        var fm = c.match(/\b(QF|VA|JQ|ZL|QQ|TL|XR)\s?(\d{2,4})\b/i);
-        var map = { QF: "Qantas", VA: "Virgin Australia", JQ: "Jetstar", ZL: "Rex", QQ: "Alliance", TL: "Airnorth", XR: "Maroomba" };
-        var rm = c.match(/\b([A-Z]{3})\s*(?:->|→|-|to)\s*([A-Z]{3})\b/);
-        var orig = rm ? rm[1] : "", dest = rm ? rm[2] : "";
-        if (!orig || !dest) {
-          var cs = c.match(/\b(PER|KTA|PHE|ZNE|PBO|BME|KGI|LEA|GTE|KNX|ADL|BNE|SYD|MEL|DRW|TSV|MKY|ROK|ISA)\b/g) || [];
-          if (cs.length >= 2) { orig = orig || cs[0]; dest = dest || cs[1]; }
-        }
-        var ts = c.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g) || [];
-        var dt = todayISO();
-        var im = c.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
-        if (im) dt = im[1];
-        else {
-          var dm = c.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+(20\d{2}))?\b/i);
-          if (dm) {
-            var mo = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
-            dt = toISO(new Date(dm[3] ? Number(dm[3]) : new Date().getFullYear(), mo[dm[2].toLowerCase().slice(0,3)], Number(dm[1])));
-          }
-        }
-        var pnrM = c.match(/\b(?:booking\s*(?:reference|ref|code)|reference|ref|pnr|confirmation(?:\s*number)?|record\s*locator)\b[:\s#-]+([A-Z0-9]{6})\b/i);
-        return {
-          id: uid(),
-          pnr: pnrM ? pnrM[1].toUpperCase() : "",
-          direction: dest && dest === state.roster.homeAirport ? "out" : "in",
-          airline: fm ? (map[fm[1].toUpperCase()] || "FIFO") : "FIFO",
-          number: fm ? (fm[1].toUpperCase() + fm[2]) : "FLIGHT",
-          origin: orig || state.roster.homeAirport || "PER",
-          destination: dest || state.roster.siteAirport || "SITE",
-          departureDate: dt,
-          departureTime: ts[0] ? ts[0].padStart(5, "0") : "06:00",
-          arrivalDate: dt,
-          arrivalTime: ts[1] ? ts[1].padStart(5, "0") : "08:00"
-        };
       }
 
       function downloadFile(content, filename, mime) {
@@ -3120,11 +3144,14 @@
         var month = toISO(first).slice(0, 7);
         var fMap = {};
         var monthBookings = [];
+        var bookedMonths = new Set();
         (local ? [] : state.flights || []).forEach(function (f) {
           if (!f || !isCalendarDate(f.departureDate)) return;
+          bookedMonths.add(f.departureDate.slice(0, 7));
           if (!fMap[f.departureDate]) fMap[f.departureDate] = [];
           fMap[f.departureDate].push(f);
           if (isCalendarDate(f.arrivalDate) && f.arrivalDate > f.departureDate) {
+            bookedMonths.add(f.arrivalDate.slice(0, 7));
             if (!fMap[f.arrivalDate]) fMap[f.arrivalDate] = [];
             fMap[f.arrivalDate].push(f);
           }
@@ -3144,14 +3171,16 @@
           var onSiteHol = hol && inf.onSite;
           if (onSiteHol) onSiteHols.push({ day: d, name: hol });
           var dayFlights = fMap[iso] || [];
+          var hasFlyOut = dayFlights.some(function (flight) { return rosterFlightDirection(flight) === "out"; });
+          var flightLabel = hasFlyOut ? "Fly out" : "Fly in";
           var travelOnly = inf.shiftType === "travel" || (!inf.onSite && dayFlights.length > 0);
           var flightBadge = dayFlights.length
-            ? '<span class="cal-flight" aria-label="' + dayFlights.length + ' flight(s)">✈' + (dayFlights.length > 1 ? dayFlights.length : '') + '</span>'
+            ? '<span class="cal-flight" aria-label="' + (dayFlights.length > 1 ? dayFlights.length + ' booked flights' : flightLabel) + '">✈' + (dayFlights.length > 1 ? dayFlights.length : '') + '</span>'
             : '';
           var bothOff = pr && !inf.onSite && !computeDayInfo(iso, pr).onSite;
           var matchBadge = bothOff ? '<span class="cal-match" title="Both on R&R">★</span>' : '';
           var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (dayFlights.length ? " has-flight" : "") + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
-          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (travelOnly ? "Travel" : inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + matchBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
+          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (hasFlyOut ? "Fly out" : travelOnly ? "Travel" : inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + matchBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay, flightDates);
         var selHol = getWAHoliday(state.ui.selectedDay);
@@ -3195,13 +3224,21 @@
           (!local ? '<section class="tile span-12" aria-labelledby="calendar-flights-heading">' +
             '<div class="tile-head"><h2 id="calendar-flights-heading">Booked flights · ' + esc(mName) + '</h2>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="sync-roster-flights">Check for new flights</button></div>' +
+            ([...bookedMonths].some(function (booked) { return booked !== month; }) ?
+              '<div class="field"><label for="booked-flight-month">Jump to a month with flights</label><select id="booked-flight-month">' +
+                '<option value="">Choose a month</option>' +
+                [...bookedMonths].sort().map(function (booked) {
+                  return '<option value="' + booked + '"' + (booked === month ? ' selected' : '') + '>' +
+                    esc(parseISO(booked + "-01").toLocaleDateString("en-AU", { month: "long", year: "numeric" })) + '</option>';
+                }).join("") + '</select></div>' : '') +
             (monthBookings.length ? monthBookings.map(function (booking) {
               var flight = booking.flight;
               var departs = booking.date === flight.departureDate;
               var time = departs ? departureClock(flight) : flight.arrivalTime;
               return '<button type="button" class="row-item calendar-booking" data-booking-date="' + booking.date + '">' +
                 '<strong>' + esc(fmtDate(booking.date)) + ' · ' + esc(flight.origin) + ' → ' + esc(flight.destination) + '</strong>' +
-                '<span class="sub-txt">' + esc(flight.number) + (time ? ' · ' + (departs ? 'Departs ' : 'Arrives ') + esc(time) : ' · Time not set') + '</span></button>';
+                '<span class="sub-txt">' + (rosterFlightDirection(flight) === "out" ? "Fly out" : "Fly in") + ' · ' + esc(flight.number) +
+                  (time ? ' · ' + (departs ? 'Departs ' : 'Arrives ') + esc(time) : ' · Time not set') + '</span></button>';
             }).join("") :
               '<p class="sub-txt">No booked flights on the calendar this month. <button class="btn btn-ghost" type="button" data-tab="Flights">Open Flights</button></p>') +
             '</section>' : '') +
@@ -3788,7 +3825,7 @@
         var status = document.getElementById("payslip-status");
         status.textContent = "Reading your payslip… The first photo scan can take a moment.";
         try {
-          var reader = await import("./payslip.mjs?v=40");
+          var reader = await import("./payslip.mjs?v=41");
           var result = await reader.readPayslipDocument(file, function (progress) {
             status.textContent = "Reading your payslip… " + Math.round(progress * 100) + "%";
           });
@@ -3951,9 +3988,10 @@
         }
 
         if (e.target.id === "m-fparse-btn") {
-          var p = parseFlight(document.getElementById("m-fpaste").value);
-          if (!p) { toast("Paste flight details first"); return; }
-          state.flights.push(p); save(); closeModal(); render(); toast("Added " + p.number); return;
+          var bookingText = document.getElementById("m-fpaste").value.trim();
+          if (!bookingText) { toast("Paste the booking details first"); return; }
+          importBookingText(bookingText);
+          return;
         }
 
         var cbPr = e.target.closest("[data-cb-preset]");
@@ -4430,6 +4468,15 @@
       });
 
       document.addEventListener("change", function (e) {
+        if (e.target.id === "booked-flight-month" && /^\d{4}-\d{2}$/.test(e.target.value)) {
+          var date = parseISO(e.target.value + "-01");
+          state.ui.calYear = date.getFullYear();
+          state.ui.calMonth = date.getMonth();
+          state.ui.selectedDay = toISO(date);
+          save(true); render();
+          document.getElementById("booked-flight-month")?.focus({ preventScroll: true });
+          return;
+        }
         if (e.target.id === "work-mode") { document.getElementById("local-hours").hidden = e.target.value === "fifo"; return; }
         if (e.target.id === "r-flight-mode") {
           state.roster.flightRosterMode = e.target.value;
@@ -4456,105 +4503,19 @@
           }
           return false;
         }
-        if (e.target.id === "onb-shot-in" && e.target.files[0]) {
-          if (!checkAiConsent()) { e.target.value = ""; return; }
-          var f0 = e.target.files[0];
-          toast("Reading your flight screenshot…");
-          var rd = new FileReader();
-          rd.onload = function () {
-            fetch("./api/parse-screenshot", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ imageDataUrl: String(rd.result || "") })
-            })
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                if (d && d.flight) {
-                  state.flights.push(d.flight);
-                  autoConfigureFromFlights(state.flights);
-                  state.setupDone = true;
-                  state.tab = "Today";
-                  save(); render();
-                  toast("Imported " + d.flight.number + ". Check your roster pattern in Roster.");
-                } else {
-                  toast("Couldn't read that screenshot — try another or Connect Outlook");
-                }
-              })
-              .catch(function () { toast("Couldn't read screenshot right now"); });
-          };
-          rd.readAsDataURL(f0);
+        if ((e.target.id === "onb-shot-in" || e.target.id === "ss-in") && e.target.files[0]) {
+          var screenshot = e.target.files[0];
           e.target.value = "";
+          if (checkAiConsent()) importBookingScreenshot(screenshot, e.target.id === "onb-shot-in");
           return;
         }
         if (e.target.id === "eml-in" && e.target.files[0]) {
-          var fn = (e.target.files[0].name || "").toLowerCase();
-          var r = new FileReader();
-          r.onload = function () {
-            var txt = String(r.result || "");
-            if (fn.endsWith(".ics") || txt.indexOf("BEGIN:VCALENDAR") !== -1) {
-              var fs = parseICSFlights(txt);
-              if (fs.length) { fs.forEach(function(x){ state.flights.push(x); }); save(); render(); toast("Added " + fs.length + " flight(s) from booking file"); }
-              else toast("No flights found in that file");
-            } else {
-              var p = parseFlight(txt);
-              if (p) { state.flights.push(p); save(); render(); toast("Imported " + p.number); }
-              else toast("Could not read flight from file");
-            }
-          };
-          r.readAsText(e.target.files[0]); e.target.value = "";
-        }
-        if (e.target.id === "ss-in" && e.target.files[0]) {
-          if (!checkAiConsent()) { e.target.value = ""; return; }
-          var file = e.target.files[0];
+          var bookingFile = e.target.files[0];
           e.target.value = "";
-          var lbl = document.getElementById("ss-lbl");
-          if (lbl) lbl.style.opacity = "0.6";
-          toast("Reading flight from screenshot…");
-          var imgReader = new FileReader();
-          imgReader.onload = function () {
-            var img = new Image();
-            img.onload = function () {
-              var maxDim = 1280;
-              var w = img.width, h = img.height;
-              if (w > maxDim || h > maxDim) {
-                if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
-                else { w = Math.round(w * (maxDim / h)); h = maxDim; }
-              }
-              var canvas = document.createElement("canvas");
-              canvas.width = w; canvas.height = h;
-              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-              var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-              fetch("./api/parse-screenshot", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ imageDataUrl: dataUrl })
-              })
-                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-                .then(function (res) {
-                  if (!res.ok || !res.data || !res.data.flight) {
-                    toast("Couldn't spot a flight in that screenshot — try a clearer crop");
-                    return;
-                  }
-                  var fl = res.data.flight;
-                  state.flights.push(fl);
-                  save();
-                  render();
-                  toast("Added " + fl.number + " from screenshot");
-                })
-                .catch(function () {
-                  toast("Could not read screenshot right now — check your signal");
-                })
-                .finally(function () {
-                  if (lbl) lbl.style.opacity = "1";
-                });
-            };
-            img.onerror = function () {
-              if (lbl) lbl.style.opacity = "1";
-              toast("Could not open that image");
-            };
-            img.src = String(imgReader.result || "");
-          };
-          imgReader.readAsDataURL(file);
+          var originalState = state;
+          bookingFile.text().then(function (text) {
+            if (state === originalState) return importBookingText(text);
+          }).catch(function () { toast("Couldn’t open the booking file"); });
           return;
         }
         if (e.target.id === "ex-photo" && e.target.files[0]) {
@@ -4892,7 +4853,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=40", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=41", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
@@ -4959,16 +4920,9 @@
           .then(function (data) {
             if (state.syncCode !== code || accountProfile?.id !== profileId || !Array.isArray(data?.flights)) return null;
             lastFlightCheck = { code: code, time: Date.now() };
-            var added = 0;
-            data.flights.forEach(function (flight) {
-              if (!flight || !isCalendarDate(flight.departureDate) || state.flights.some(function (existing) {
-                return existing.number === flight.number && existing.departureDate === flight.departureDate && existing.origin === flight.origin;
-              })) return;
-              state.flights.push(flight);
-              added++;
-            });
-            if (added) { save(); render(); tryOpenPendingGrab(); }
-            return added;
+            var added = mergeImportedFlights(data.flights);
+            if (added.length) { save(); render(); tryOpenPendingGrab(); }
+            return added.length;
           }).catch(function () { return null; }).finally(function () {
             if (flightCheck === check) flightCheck = null;
           });

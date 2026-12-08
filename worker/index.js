@@ -1,19 +1,11 @@
 // SwingMate Cloudflare Worker — Static Assets, Silent Sync, Email Routing & Lock-Screen Alerts
 import { handleAccount, isAccountCallback } from "./accounts.mjs";
+import { extractFlightsFromText, flightLegKey, readScreenshotFlights } from "../flight-import.mjs";
 export { AccountSync } from "./accounts.mjs";
+export { extractFlightsFromText };
 const MAX_EMAIL_BYTES = 512 * 1024;
 const MAX_STATE_BYTES = 256 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-
-const AIRLINE_MAP = {
-  QF: "Qantas",
-  VA: "Virgin Australia",
-  JQ: "Jetstar",
-  ZL: "Rex",
-  QQ: "Alliance",
-  TL: "Airnorth",
-  XR: "Maroomba"
-};
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -241,143 +233,6 @@ async function readBoundedText(stream, maxBytes) {
   return new TextDecoder("utf-8", { fatal: false }).decode(out);
 }
 
-export function extractFlightsFromText(raw) {
-  const text = String(raw || "")
-    .replace(/=\r?\n/g, "")
-    .replace(/=3D/gi, "=");
-  const flights = [];
-
-  // 1. Check for embedded ICS VEVENT blocks (CTM / FCM / Qantas invites)
-  const vevents = text.split("BEGIN:VEVENT").slice(1);
-  for (const ev of vevents) {
-    const sum = (ev.match(/SUMMARY[^:]*:([^\r\n]+)/i) || [])[1] || "";
-    const desc = (ev.match(/DESCRIPTION[^:]*:([^\r\n]+)/i) || [])[1] || "";
-    const loc = (ev.match(/LOCATION[^:]*:([^\r\n]+)/i) || [])[1] || "";
-    const dtS = ev.match(/DTSTART[^:]*:(\d{8})T(\d{4})/i);
-    const dtE = ev.match(/DTEND[^:]*:(\d{8})T(\d{4})/i);
-    const parsed = parseSingleFlight(`${sum} ${loc} ${desc}`);
-    if (parsed && dtS) {
-      parsed.departureDate = `${dtS[1].slice(0, 4)}-${dtS[1].slice(4, 6)}-${dtS[1].slice(6, 8)}`;
-      parsed.departureTime = `${dtS[2].slice(0, 2)}:${dtS[2].slice(2, 4)}`;
-      if (dtE) {
-        parsed.arrivalDate = `${dtE[1].slice(0, 4)}-${dtE[1].slice(4, 6)}-${dtE[1].slice(6, 8)}`;
-        parsed.arrivalTime = `${dtE[2].slice(0, 2)}:${dtE[2].slice(2, 4)}`;
-      }
-      flights.push(parsed);
-    }
-  }
-  if (flights.length > 0) return flights;
-
-  // Keep itinerary rows separate so dates and routes don't leak between legs.
-  const rows = text.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<br\b[^>]*\/?>|<\/(?:div|p|tr|li)>/gi, "\n").split(/\r?\n/);
-  const flightNumbers = /\b(?:QF|VA|JQ|ZL|QQ|TL|XR)\s?\d{2,4}\b/gi;
-  const unique = new Map();
-  const reference = bookingReference(cleanFlightText(text));
-  function addLeg(row) {
-    const flight = parseSingleFlight(row, { strict: true });
-    if (!flight) return;
-    flight.pnr ||= reference;
-    unique.set(`${flight.number}|${flight.departureDate}|${flight.origin}|${flight.destination}`, flight);
-  }
-  for (const row of rows) {
-    if ([...row.matchAll(flightNumbers)].length === 1) addLeg(row);
-  }
-  const clean = cleanFlightText(text);
-  const markers = [...clean.matchAll(flightNumbers)];
-  if (markers.length > 1) {
-    const completeNumbers = new Set([...unique.values()].map(flight => flight.number));
-    for (let i = 0; i < markers.length; i++) {
-      // Don't reparse leg numbers already captured from a complete itinerary row.
-      if (completeNumbers.has(markers[i][0].replace(/\s/g, "").toUpperCase())) continue;
-      const row = clean.slice(markers[i].index, markers[i + 1]?.index);
-      addLeg(row);
-    }
-  } else if (!unique.size && markers.length === 1) {
-    addLeg(clean);
-  }
-  return [...unique.values()];
-}
-
-function cleanFlightText(text) {
-  return String(text || "")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&rarr;/gi, "->")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function bookingReference(clean) {
-  return (clean.match(/\b(?:booking\s*(?:reference|ref|code)|reference|ref|pnr|confirmation(?:\s*number)?|record\s*locator)\b[:\s#-]+([A-Z0-9]{6})\b/i)?.[1] || "").toUpperCase();
-}
-
-export function parseSingleFlight(text, { strict = false } = {}) {
-  const clean = cleanFlightText(text);
-  const fm = clean.match(/\b(QF|VA|JQ|ZL|QQ|TL|XR)\s?(\d{2,4})\b/i);
-  if (!fm) return null;
-
-  // Match "PER -> KTA", "PER to KTA", or "Perth (PER) to Karratha (KTA)"
-  const parenRm = clean.match(/\(([A-Z]{3})\)\s*(?:->|→|-|to)\s*[^()]*\(([A-Z]{3})\)/);
-  const rm = parenRm || clean.match(/\b([A-Z]{3})\s*(?:->|→|-|to)\s*([A-Z]{3})\b/);
-  let origin = rm ? rm[1] : "";
-  let dest = rm ? rm[2] : "";
-  if (!origin || !dest) {
-    const codes =
-      clean.match(
-        /\b(PER|KTA|PHE|ZNE|PBO|BME|KGI|LEA|GTE|KNX|ADL|BNE|SYD|MEL|DRW|TSV|MKY|ROK|ISA)\b/g
-      ) || [];
-    if (codes.length >= 2) {
-      origin = origin || codes[0];
-      dest = dest || codes[1];
-    }
-  }
-
-  const times = clean.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g) || [];
-  let depDate = "";
-  const isoM = clean.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
-  if (isoM) {
-    depDate = isoM[1];
-  } else {
-    const au = clean.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
-    const dm = !au && clean.match(
-      /\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+(20\d{2}))?\b/i
-    );
-    if (au) {
-      depDate = `${au[3]}-${au[2].padStart(2, "0")}-${au[1].padStart(2, "0")}`;
-    } else if (dm) {
-      const mos = {
-        jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
-        jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
-      };
-      const yr = dm[3] || String(new Date().getFullYear());
-      depDate = `${yr}-${mos[dm[2].toLowerCase().slice(0, 3)]}-${String(dm[1]).padStart(2, "0")}`;
-    }
-  }
-
-  const parsedDate = new Date(`${depDate}T00:00:00Z`);
-  if (strict && (!origin || !dest || origin === dest || !Number.isFinite(+parsedDate) ||
-      parsedDate.toISOString().slice(0, 10) !== depDate)) return null;
-  depDate ||= new Date().toISOString().slice(0, 10);
-  const code = fm[1].toUpperCase();
-  return {
-    id: crypto.randomUUID(),
-    direction: dest === "PER" ? "out" : "in",
-    airline: AIRLINE_MAP[code] || "FIFO",
-    number: code + fm[2],
-    pnr: bookingReference(clean),
-    origin: origin || "PER",
-    destination: dest || "SITE",
-    departureDate: depDate,
-    departureTime: times[0] ? times[0].padStart(5, "0") : strict ? "" : "06:00",
-    arrivalDate: depDate,
-    arrivalTime: times[1] ? times[1].padStart(5, "0") : strict ? "" : "08:00",
-    source: "email-auto-import"
-  };
-}
-
 // --- Web Push Helpers (RFC 8292 VAPID ES256 + RFC 8291 aes128gcm) ---
 function b64uEncode(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -541,9 +396,7 @@ async function mergeFlightsIntoKV(syncCode, incoming, env) {
   const existingF = (await env.SWINGMATE_KV.get(fKey, "json")) || [];
   const mergedF = [...existingF];
   for (const f of incoming) {
-    const dup = mergedF.some(
-      (x) => x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin
-    );
+    const dup = mergedF.some(x => flightLegKey(x) === flightLegKey(f));
     if (!dup) {
       mergedF.push(f);
       added++;
@@ -562,9 +415,7 @@ async function mergeFlightsIntoKV(syncCode, incoming, env) {
     const stateFlights = Array.isArray(stateDoc.state.flights) ? [...stateDoc.state.flights] : [];
     let stateAdded = 0;
     for (const f of incoming) {
-      const dup = stateFlights.some(
-        (x) => x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin
-      );
+      const dup = stateFlights.some(x => flightLegKey(x) === flightLegKey(f));
       if (!dup) {
         stateFlights.push(f);
         stateAdded++;
@@ -717,21 +568,7 @@ export default {
         return;
       }
 
-      const key = `flights:${syncCode}`;
-      const existing = (await env.SWINGMATE_KV.get(key, "json")) || [];
-      const merged = [...existing];
-      for (const f of parsed) {
-        const dup = merged.some(
-          (x) => x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin
-        );
-        if (!dup) merged.push(f);
-      }
-
-      ctx.waitUntil(
-        env.SWINGMATE_KV.put(key, JSON.stringify(merged.slice(-50)), {
-          expirationTtl: 60 * 60 * 24 * 180
-        })
-      );
+      ctx.waitUntil(mergeFlightsIntoKV(syncCode, parsed, env));
       console.log(JSON.stringify({ event: "email_imported", syncCode, count: parsed.length }));
     } catch (err) {
       console.error(JSON.stringify({ event: "email_error", error: String(err) }));
@@ -1060,7 +897,7 @@ export default {
         return json({ error: "Missing image" }, 400);
       }
       const promptText =
-        'Extract the flight booking from this screenshot. Reply ONLY with a single JSON object with keys: number (e.g. "QF1862"), airline (e.g. "Qantas"), pnr (6-char booking code or ""), origin (3-letter airport code like "PER"), destination (3-letter airport code like "KTA"), departureDate ("YYYY-MM-DD"), departureTime ("HH:MM" 24h), arrivalTime ("HH:MM" 24h). If no flight is visible, reply with {}.';
+        'Extract every visible flight leg, including outbound and return. Reply only with a JSON array of rows: [flight number, origin IATA, destination IATA, departure date YYYY-MM-DD, departure time HH:MM, arrival date YYYY-MM-DD, arrival time HH:MM, booking code]. Use empty strings for missing values. Do not invent flights or departure dates. Reply [] if none.';
       let aiText = "";
       try {
         const res = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
@@ -1093,44 +930,9 @@ export default {
         }
       }
 
-      let flight = null;
-      try {
-        const jm = aiText.match(/\{[\s\S]*\}/);
-        if (jm) {
-          const obj = JSON.parse(jm[0]);
-          if (obj && (obj.number || (obj.origin && obj.destination))) {
-            const code = String(obj.number || "").slice(0, 2).toUpperCase();
-            flight = {
-              id: crypto.randomUUID(),
-              direction: String(obj.destination || "").toUpperCase() === "PER" ? "out" : "in",
-              airline: obj.airline || AIRLINE_MAP[code] || "FIFO",
-              number: String(obj.number || "FLIGHT").toUpperCase().replace(/\s+/g, ""),
-              pnr: String(obj.pnr || "").toUpperCase().slice(0, 8),
-              origin: String(obj.origin || "PER").toUpperCase().slice(0, 4),
-              destination: String(obj.destination || "SITE").toUpperCase().slice(0, 4),
-              departureDate: /^\d{4}-\d{2}-\d{2}$/.test(obj.departureDate || "")
-                ? obj.departureDate
-                : new Date().toISOString().slice(0, 10),
-              departureTime: /^\d{2}:\d{2}$/.test(obj.departureTime || "") ? obj.departureTime : "06:00",
-              arrivalDate: /^\d{4}-\d{2}-\d{2}$/.test(obj.departureDate || "")
-                ? obj.departureDate
-                : new Date().toISOString().slice(0, 10),
-              arrivalTime: /^\d{2}:\d{2}$/.test(obj.arrivalTime || "") ? obj.arrivalTime : "08:00",
-              source: "screenshot"
-            };
-          }
-        }
-      } catch {}
-
-      if (!flight) {
-        const fallback = extractFlightsFromText(aiText);
-        if (fallback.length > 0) {
-          flight = fallback[0];
-          flight.source = "screenshot";
-        }
-      }
-      if (!flight) return json({ error: "Could not read a flight from that screenshot" }, 422);
-      return json({ flight });
+      const flights = readScreenshotFlights(aiText);
+      if (!flights.length) return json({ error: "Could not read a dated flight from that screenshot" }, 422);
+      return json({ flights, flight: flights[0] });
     }
 
     // Live Calendar Subscription: GET /api/ics/:syncCode(.ics)
