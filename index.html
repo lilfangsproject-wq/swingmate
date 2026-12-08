@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SwingMate — FIFO Companion</title>
-  <meta name="theme-color" id="meta-theme-color" content="#000000">
+  <meta name="theme-color" id="meta-theme-color" content="#0B0F19">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.json?v=7">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=7">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=7">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2"); }
+  </style>
   <style>
     /* Bento Box Pro v2 Design System & Themes */
     :root, [data-theme="pilbara"] {
@@ -1342,10 +1342,9 @@
 
       function uid() { return Math.random().toString(36).slice(2, 9); }
       function genSyncCode() {
-        var bytes = new Uint8Array(5);
+        var bytes = new Uint8Array(32);
         if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
-        else for (var i = 0; i < 5; i++) bytes[i] = Math.floor(Math.random() * 256);
-        return "sm-" + Array.from(bytes, function (b) { return b.toString(36).padStart(2, "0"); }).join("").slice(0, 8);
+        return "sm-" + Array.from(bytes, function (b) { return b.toString(16).padStart(2, "0"); }).join("").slice(0, 32);
       }
       /* Clean Fresh Default State — Zero Fake Flights, Expenses, or Savings */
       function freshState() {
@@ -1547,6 +1546,32 @@
           }
         })();
         return accountWrite;
+      }
+
+      var deleteConfirmOpen = false;
+      async function deleteEverything() {
+        if (!navigator.onLine) { toast("Go online to delete your data"); return; }
+        var code = state.syncCode;
+        try {
+          var response = accountSession ?
+            await fetch("./api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syncCode: code }) }) :
+            await fetch("./api/state/" + encodeURIComponent(code), { method: "DELETE" });
+          if (!response.ok) throw new Error();
+        } catch (_) { toast("Couldn’t delete — check your connection and try again"); return; }
+        clearTimeout(_syncTimer);
+        try {
+          if (navigator.serviceWorker) {
+            var reg = await navigator.serviceWorker.getRegistration();
+            var sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+            if (sub) await sub.unsubscribe();
+          }
+        } catch (_) {}
+        try {
+          Object.keys(localStorage).filter(function (k) { return k.indexOf("swingmate_") === 0; }).forEach(function (k) { localStorage.removeItem(k); });
+        } catch (_) {}
+        try { indexedDB.deleteDatabase("swingmate_receipts_v1"); } catch (_) {}
+        toast("Everything deleted");
+        setTimeout(function () { location.reload(); }, 600);
       }
 
       async function signOutAccount() {
@@ -1852,11 +1877,11 @@
 
       /* 1-Tap ATO FIFO Tax Presets & Local Receipt Photo Vault (IndexedDB) */
       var ATO_PRESETS = [
-        { label: "🥾 Boots $220", title: "Steel-cap work boots", amount: 220, category: "PPE & Boots" },
-        { label: "🧺 Laundry $150", title: "Hi-vis workwear laundry", amount: 150, category: "Laundry" },
-        { label: "🅿️ Parking $65", title: "Airport FIFO parking", amount: 65, category: "Travel & Parking" },
-        { label: "🕶️ Sunnies $45", title: "Safety sunnies / SPF", amount: 45, category: "Sun Protection" },
-        { label: "🧰 Ticket $180", title: "Union / high-risk ticket", amount: 180, category: "Union & Licences" }
+        { label: "🥾 Boots (example $220)", title: "Steel-cap work boots", amount: 220, category: "PPE & Boots", deductible: false },
+        { label: "🧺 Laundry (example $150)", title: "Hi-vis workwear laundry", amount: 150, category: "Laundry", deductible: false },
+        { label: "🅿️ Parking (example $65)", title: "Airport FIFO parking", amount: 65, category: "Travel & Parking", deductible: false },
+        { label: "🕶️ Sunnies (example $45)", title: "Safety sunnies / SPF", amount: 45, category: "Sun Protection", deductible: false },
+        { label: "🧰 Ticket (example $180)", title: "Union / high-risk ticket", amount: 180, category: "Union & Licences", deductible: false }
       ];
       var ZONE_OFFSETS = [
         { label: "No Zone", val: 0 },
@@ -2059,14 +2084,10 @@
         var phBonusYr = phInfo.count * base * (phMult - 1);
         var yrGross = (swingGross * swingsYr) + phBonusYr;
         var yrSuper = (base * cycStats.onRaw * swingsYr) * (Math.max(0, Number(p.superRate) || 12) / 100);
-        var tax = 0;
-        if (yrGross > 190000) tax = 51638 + (yrGross - 190000) * 0.45;
-        else if (yrGross > 135000) tax = 31288 + (yrGross - 135000) * 0.37;
-        else if (yrGross > 45000) tax = 4288 + (yrGross - 45000) * 0.30;
-        else if (yrGross > 18200) tax = (yrGross - 18200) * 0.16;
-        tax += yrGross * 0.02;
-        var yrNet = Math.max(0, yrGross - tax);
-        return { daily: daily, dayDaily: dayDaily, nightDaily: nightDaily, nightPerNightDay: nightPerNightDay, dayDays: cycStats.dayDays, nightDays: cycStats.nightDays, isCustom: cycStats.isCustom, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGross, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list };
+        const yrGrossN = Number(yrGross || 0);
+        const tax = calcTax2026_27(yrGrossN);
+        const yrNet = Math.max(0, yrGrossN - tax);
+        return { daily: daily, dayDaily: dayDaily, nightDaily: nightDaily, nightPerNightDay: nightPerNightDay, dayDays: cycStats.dayDays, nightDays: cycStats.nightDays, isCustom: cycStats.isCustom, swingGross: swingGross, swingNet: swingsYr ? yrNet / swingsYr : 0, yrGross: yrGrossN, yrNet: yrNet, yrSuper: yrSuper, phCount: phInfo.count, phBonusYr: phBonusYr, phList: phInfo.list, taxYearLabel: TAX_YEAR_LABEL, tax };
       }
 
       function formatDailySub(pay) {
@@ -2082,12 +2103,39 @@
       }
 
       /* Marginal tax rate helper for EOFY deduction estimate */
+      /* 2026-27 resident tax rates (source: ato.gov.au, last updated 13 Aug 2026) */
+      const TAX_YEAR_LABEL = "2026-27";
+      const TAX_BRACKETS = [
+        { limit: 18200, rate: 0 },
+        { limit: 45000, rate: 0.15 },
+        { limit: 135000, rate: 0.30 },
+        { limit: 190000, rate: 0.37 },
+        { limit: Infinity, rate: 0.45 }
+      ];
+      const MARGINAL_RATE_INCL_MEDICARE = [0, 0.17, 0.32, 0.39, 0.47];
+
       function marginalRate(yrGross) {
         if (yrGross > 190000) return 0.47;
         if (yrGross > 135000) return 0.39;
         if (yrGross > 45000) return 0.32;
-        if (yrGross > 18200) return 0.18;
+        if (yrGross > 18200) return 0.17;
         return 0;
+      }
+
+      function calcTax2026_27(yrGross) {
+        let tax = 0;
+        let remaining = yrGross;
+        for (let i = 0; i < TAX_BRACKETS.length; i++) {
+          const bracket = TAX_BRACKETS[i];
+          const prevLimit = i > 0 ? TAX_BRACKETS[i-1].limit : 0;
+          const taxableInBracket = Math.max(0, Math.min(remaining, bracket.limit - prevLimit));
+          tax += taxableInBracket * bracket.rate;
+          remaining -= taxableInBracket;
+          if (remaining <= 0) break;
+        }
+        // Medicare levy 2% on top
+        tax += yrGross * 0.02;
+        return tax;
       }
 
       function parseFlightDateTime(dateStr, timeStr, fallbackHour) {
@@ -2566,6 +2614,10 @@
             a: "Open SwingMate in Safari (not inside Messenger or WhatsApp). Tap the Share button at the bottom of your screen, scroll down and tap Add to Home Screen, then tap Add. Open it from your Home Screen icon and it runs full-screen like a real app."
           },
           {
+            q: "Is SwingMate affiliated with any airline?",
+            a: "No. SwingMate is independent and not affiliated with any airline. Airline names are used only to identify bookings."
+          },
+          {
             q: "Does the Home Screen app update automatically?",
             a: "SwingMate checks for updates when you open it online. Your phone decides when to refresh the installed icon. If it keeps an old icon, back up your data before removing and re-adding the shortcut."
           },
@@ -2692,6 +2744,7 @@
               (accountSupported ? '<a class="btn btn-ghost" href="./api/account/google">Restore with Google</a>' : '') +
               '<button type="button" class="btn btn-ghost" id="onb-skip">Open app without setup</button></div></details>' +
             '<a class="btn btn-ghost" href="#sample-swing">Try a sample roster</a>' +
+            '<p class="sub-txt" style="font-size:0.75rem;">SwingMate is independent and not affiliated with any airline. Airline names are used only to identify bookings. <a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>' +
           '</section></div>';
         }
 
@@ -2769,7 +2822,9 @@
             '<div class="field"><label for="rest-days">Days off</label><input id="rest-days" name="off" type="number" min="1" max="90" value="2" required></div>' +
             '</div><div class="field"><label for="first-work-day">First day of your rotation</label><input id="first-work-day" name="start" type="date" value="' + todayISO() + '" required></div>' +
             '<p class="sub-txt">For a Monday–Friday week, use 5 on / 2 off and choose a Monday.</p>' : '') +
-          '<p class="sub-txt" id="work-setup-error" role="status"></p><button type="submit" class="btn btn-primary">Save work setup</button></form>');
+          '<p class="sub-txt" id="work-setup-error" role="status"></p>' +
+          (onboarding ? '<p class="sub-txt"><a href="./privacy.html" target="_blank">Privacy policy</a></p>' : '') +
+          '<button type="submit" class="btn btn-primary">Save work setup</button></form>');
       }
 
       function viewResidentialToday() {
@@ -2874,7 +2929,7 @@
             (state.pay.hidePay
               ? ('<h3 class="tile-kicker">Tax receipts</h3><div class="stat-num">' + fmtMoney(state.expenses.reduce(function(a,b){return a+(Number(b.amount)||0);},0)) + '</div><button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">View receipts</button>')
               : ('<h3 class="tile-kicker">Pay per swing</h3><div class="stat-num">' + (pay.swingGross > 0 ? fmtMoney(state.pay.estimateTax ? pay.swingNet : pay.swingGross) : "—") + '</div>' +
-                (pay.swingGross > 0 ? '<p class="sub-txt">' + (state.pay.estimateTax ? "Estimated take-home" : "Before tax") + '</p>' : '') +
+                (pay.swingGross > 0 ? '<p class="sub-txt">' + (state.pay.estimateTax ? "Estimated take-home (2026-27 rates)" : "Before tax") + '</p>' : '') +
                 '<button type="button" class="btn btn-ghost" style="padding:0;justify-content:flex-start;" data-tab="Money">' + (pay.swingGross > 0 ? "View pay" : "Set pay rate") + '</button>')) +
           '</div>' +
 
@@ -3144,6 +3199,7 @@
         var flightsFirst = sorted.length > 0 || authStatus.google || authStatus.microsoft;
         var autoSync = '<div class="tile ' + (flightsFirst ? '' : 'hero ') + 'span-12">' +
             '<div class="tile-head"><h2>Flight imports</h2><button type="button" class="btn btn-secondary btn-sm" id="sync-flights-btn">Check for new flights</button></div>' +
+            '<p class="sub-txt">SwingMate is independent and not affiliated with any airline. Airline names are used only to identify bookings.</p>' +
             '<p class="sub-txt">Connect your inbox once to import supported bookings automatically.</p>' +
             '<div style="display:grid;gap:0.65rem;">' +
               '<div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">' +
@@ -3229,6 +3285,7 @@
             '<div class="tile-head">' +
               '<div><div class="eyebrow">TAX TIME</div><h2>EOFY Tax Vault (' + fmtMoney(expSum) + ')</h2>' +
                 ((dedSum > 0 || zoneOffset > 0) ? '<span class="sub-txt" style="font-size:0.78rem;color:var(--green);">Est. tax back: ~' + fmtMoney(estBack) + (zoneOffset > 0 ? (' (incl. ' + fmtMoney(zoneOffset) + ' zone offset)') : '') + '</span>' : '') +
+                '<p class="sub-txt" style="font-size:0.75rem;color:var(--muted);">General information only, not tax or financial advice. Estimates use ' + TAX_YEAR_LABEL + ' resident rates and can differ from your payslip or tax return. Check with the ATO or a registered tax agent.</p>' +
               '</div>' +
               (state.expenses.length > 0 ? '<button type="button" class="btn btn-secondary btn-sm" id="export-ato-csv">Export tax list</button>' : '') +
             '</div>' +
@@ -3242,7 +3299,7 @@
               '<div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">' +
                 '<select id="ex-cat" style="flex:1;min-width:9rem;"><option>PPE &amp; Boots</option><option>Sun Protection</option><option>Tools &amp; Gear</option><option>Travel &amp; Parking</option><option>Union &amp; Licences</option><option>Laundry</option><option>Other</option></select>' +
                 '<label class="btn btn-secondary btn-sm" style="cursor:pointer;min-height:40px;padding:0.4rem 0.7rem;font-size:0.78rem;" id="ex-photo-lbl">' + (_pendingReceiptDataUrl ? '✓ Photo ready' : '📷 Photo') + '<input id="ex-photo" type="file" accept="image/*" hidden></label>' +
-                '<label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded" checked> Tax</label>' +
+                '<label style="font-size:0.8rem;color:var(--muted);display:inline-flex;gap:0.3rem;align-items:center;"><input type="checkbox" id="ex-ded"> Tax</label>' +
                 '<button type="submit" class="btn btn-primary btn-sm" style="min-height:40px;">Add</button>' +
               '</div>' +
             '</form>' +
@@ -3263,6 +3320,7 @@
               '<button type="button" class="btn btn-secondary btn-sm" id="toggle-hide-pay">' + (state.pay.hidePay ? 'Show pay' : 'Hide pay') + '</button>' +
             '</div>' +
             (!state.pay.hidePay ? (
+              '<p class="sub-txt" style="font-size:0.75rem;color:var(--muted);">General information only, not tax or financial advice. Estimates use ' + TAX_YEAR_LABEL + ' resident rates and can differ from your payslip or tax return. Check with the ATO or a registered tax agent.</p>' +
               '<div class="row-item" style="flex-wrap:wrap;"><div><strong>Use a payslip</strong><p class="sub-txt">Check suggested figures from a text PDF or .txt file. The file stays on this device.</p></div>' +
                 '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Choose payslip<input id="pay-slip" type="file" accept=".pdf,application/pdf,.txt,text/plain,.png,.jpg,.jpeg" hidden></label></div>' +
               '<div class="grid-3">' +
@@ -3379,9 +3437,19 @@
               '<button type="button" class="btn btn-primary btn-sm" id="exp-json">Save a backup</button>' +
               '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">Restore backup<input id="imp-json" type="file" accept=".json,application/json" hidden></label>' +
               '<button type="button" class="btn btn-secondary btn-sm" id="replay-intro">Replay intro guide</button>' +
-              (!accountProfile ? '<button type="button" class="btn btn-danger btn-sm" id="wipe-all">Clear all data</button>' : '') +
+              '<button type="button" class="btn btn-danger btn-sm" id="wipe-all">Clear all data on this device</button>' +
               '<a class="btn btn-secondary btn-sm" href="#sample-swing">Try a sample swing</a>' +
             '</div>' +
+            '<p class="sub-txt" style="font-size:0.78rem;">“Clear all data” resets this device only' + (accountProfile ? ' and signs you out; your cloud copy stays until you delete it below' : '') + '.</p>' +
+          '</div>' +
+          '<div class="tile span-12">' +
+            '<div class="tile-head"><h2>Privacy &amp; deletion</h2></div>' +
+            '<p class="sub-txt"><a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>' +
+            (deleteConfirmOpen ?
+              '<p class="sub-txt" role="alert"><strong>Delete everything?</strong> This permanently deletes your cloud copy (roster, flights, pay settings, checklist), any Gmail/Outlook connection, your alert subscription and your link code' + (accountSession ? ', and your account sync data' : '') + ', then clears this device. It can’t be undone.</p>' +
+              '<div class="chips"><button type="button" class="btn btn-danger btn-sm" id="delete-confirm">Yes, delete everything</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="delete-cancel">Cancel</button></div>' :
+              '<button type="button" class="btn btn-danger btn-sm" id="delete-account">Delete my account and data</button>') +
           '</div>'
         );
       }
@@ -3682,7 +3750,7 @@
         if (atoPr) {
           var preset = ATO_PRESETS[Number(atoPr.getAttribute("data-ato-preset"))];
           if (preset) {
-            state.expenses.unshift({ id: uid(), title: preset.title, category: preset.category, deductible: true, amount: preset.amount, date: todayISO() });
+            state.expenses.unshift({ id: uid(), title: preset.title, category: preset.category, deductible: preset.deductible, amount: preset.amount, date: todayISO() });
             save(); render(); toast("Added " + preset.title);
           }
           return;
@@ -4004,9 +4072,22 @@
           return;
         }
 
-        if (e.target.id === "wipe-all" && !accountProfile) {
-          try { localStorage.removeItem(RIDE_HOME_KEY); } catch (_) {}
-          state = freshState(); save(); render(); toast("Cleared — fresh start");
+        if (e.target.id === "delete-account") { deleteConfirmOpen = true; render(); return; }
+        if (e.target.id === "delete-cancel") { deleteConfirmOpen = false; render(); return; }
+        if (e.target.id === "delete-confirm") { deleteConfirmOpen = false; deleteEverything(); return; }
+        if (e.target.id === "wipe-all") {
+          var wasSignedIn = !!(accountProfile || accountSession);
+          var finishWipe = function () {
+            clearTimeout(_syncTimer);
+            accountProfile = accountSession = accountConflict = null;
+            accountNotice = "";
+            try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) {}
+            try { localStorage.removeItem(RIDE_HOME_KEY); } catch (_) {}
+            state = freshState(); save(); render(); toast("Cleared — fresh start");
+          };
+          if (wasSignedIn && navigator.onLine) fetch("./api/account/logout", { method: "POST" }).catch(function () {}).then(finishWipe);
+          else finishWipe();
+          return;
         }
       });
 
@@ -4068,7 +4149,17 @@
         if (e.target.id === "p-tax") { state.pay.estimateTax = e.target.checked; save(); render(); return; }
         var ck = e.target.getAttribute("data-ck");
         if (ck) { var it = state.checklist.find(function(x){return x.id===ck;}); if (it) it.done = e.target.checked; save(); render(); return; }
+        function checkAiConsent() {
+          var consent = localStorage.getItem("swingmate_ai_consent_v1");
+          if (consent) return true;
+          if (confirm("SwingMate will send the screenshot image to Cloudflare Workers AI (Meta Llama vision model) solely to read your flight booking details. The image is not stored by SwingMate after processing. Continue?")) {
+            localStorage.setItem("swingmate_ai_consent_v1", "1");
+            return true;
+          }
+          return false;
+        }
         if (e.target.id === "onb-shot-in" && e.target.files[0]) {
+          if (!checkAiConsent()) { e.target.value = ""; return; }
           var f0 = e.target.files[0];
           toast("Reading your flight screenshot…");
           var rd = new FileReader();
@@ -4115,6 +4206,7 @@
           r.readAsText(e.target.files[0]); e.target.value = "";
         }
         if (e.target.id === "ss-in" && e.target.files[0]) {
+          if (!checkAiConsent()) { e.target.value = ""; return; }
           var file = e.target.files[0];
           e.target.value = "";
           var lbl = document.getElementById("ss-lbl");
@@ -4341,7 +4433,7 @@
           var t = document.getElementById("ex-t").value.trim(), a = Number(document.getElementById("ex-a").value) || 0;
           if (!t || a <= 0) return;
           var cat = document.getElementById("ex-cat") ? document.getElementById("ex-cat").value : "Other";
-          var ded = document.getElementById("ex-ded") ? document.getElementById("ex-ded").checked : true;
+          var ded = document.getElementById("ex-ded") ? document.getElementById("ex-ded").checked : false;
           var expId = uid();
           var hasPhoto = !!_pendingReceiptDataUrl;
           var photoUrl = _pendingReceiptDataUrl;
@@ -4354,7 +4446,7 @@
         if (e.target.id === "link-device-form" && !accountProfile) {
           e.preventDefault();
           var newCode = (document.getElementById("link-code-in").value || "").trim().toLowerCase();
-          if (!/^[a-z0-9-]{6,32}$/.test(newCode)) { toast("Enter a valid link code"); return; }
+          if (!/^[a-z0-9-]{6,64}$/.test(newCode)) { toast("Enter a valid link code"); return; }
           fetch("./api/state/" + encodeURIComponent(newCode))
             .then(function (r) { return r.json(); })
             .then(function (doc) {
