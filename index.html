@@ -1020,7 +1020,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./smoko-push.js?v=53"></script>
-  <script src="./shift-tools.js?v=53"></script>
+  <script src="./shift-tools.js?v=54"></script>
   <script src="./today-tools.js?v=50"></script>
   <script src="./finance-scan.js?v=49"></script>
   <script src="./partner-sync.js?v=49"></script>
@@ -3098,11 +3098,12 @@
             '<div class="grid-2">' +
               '<div class="field"><label for="shift-day-start">Day shift starts</label><input id="shift-day-start" name="dayStart" type="time" value="' + esc(hours.dayStart || "07:00") + '" required></div>' +
               '<div class="field"><label for="shift-day-end">Day shift ends</label><input id="shift-day-end" name="dayEnd" type="time" value="' + esc(hours.dayEnd || "15:00") + '" required></div>' +
-            '</div><details class="faq-item"><summary>Night shift times</summary><div class="grid-2">' +
+            '</div>' + ShiftTools.nightSwitch + '<details class="faq-item"><summary>Night shift times</summary><div class="grid-2">' +
               '<div class="field"><label for="shift-night-start">Night shift starts</label><input id="shift-night-start" name="nightStart" type="time" value="' + esc(hours.nightStart || "19:00") + '"></div>' +
               '<div class="field"><label for="shift-night-end">Night shift ends</label><input id="shift-night-end" name="nightEnd" type="time" value="' + esc(hours.nightEnd || "07:00") + '"></div>' +
             '</div></details><p class="sub-txt">An end time before the start time means the shift ends next day.</p>' +
-              '<div class="field"><label for="shift-smoko">Day shift smoko</label><input id="shift-smoko" name="smoko" type="time" value="' + esc(hours.daySmoko ?? hours.smoko ?? "10:00") + '"></div>' +
+              '<div class="field"><label for="shift-smoko">Day shift smoko 1</label><input id="shift-smoko" name="smoko" type="time" value="' + esc(hours.daySmoko ?? hours.smoko ?? "10:00") + '"></div>' +
+              [2, 3].map(function (n) { return '<label class="field">Day shift smoko ' + n + ' (optional)<input name="daySmoko' + n + '" type="time" value="' + esc(hours["daySmoko" + n] || "") + '"></label>'; }).join("") +
           '</div>';
       }
 
@@ -3124,6 +3125,7 @@
           '<p class="sub-txt" id="work-setup-error" role="status"></p>' +
           (onboarding ? '<p class="sub-txt"><a href="./privacy.html?v=52" target="_blank" rel="noopener">Privacy policy</a></p>' : '') +
           '<button type="submit" class="btn btn-primary">Save work setup</button></form>');
+        ShiftTools.bindNightSwitch(document.getElementById("work-setup-form"), state.roster.shiftHours || {});
       }
 
       function viewResidentialToday() {
@@ -4941,7 +4943,7 @@
             return;
           }
           state.roster.workMode = mode;
-          if (mode === "residential") state.roster.shiftHours = Object.assign({}, state.roster.shiftHours, hours, {daySmoko: values.get("smoko") || ""});
+          if (mode === "residential") state.roster.shiftHours = ShiftTools.applyNightSwitch(form, Object.assign({}, state.roster.shiftHours, hours, {daySmoko: values.get("smoko") || "", daySmoko2: values.get("daySmoko2") || "", daySmoko3: values.get("daySmoko3") || ""}));
           if (form.dataset.new === "true") {
             if (mode === "fifo") { state.ui.onbStep = 3; closeModal(); render(); return; }
             state.roster.onDays = Number(values.get("on"));
@@ -5258,7 +5260,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=53", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=54", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
