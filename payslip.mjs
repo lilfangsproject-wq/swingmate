@@ -33,12 +33,73 @@ export function extractPayFigures(text) {
     .map(([key, values]) => [key, values.values().next().value]));
 }
 
-export async function readPayslip(file) {
-  if (file.size > 8 * 1024 * 1024) throw new Error("Choose a PDF, text, or image file under 8 MB.");
+async function scanImage(source, onProgress) {
+  const { default: tesseract } = await import("./vendor/ocr/tesseract.esm.min.js");
+  const assets = new URL("./vendor/ocr/", import.meta.url);
+  let worker;
+  let timer;
+  let expired = false;
+  let rejectWorker;
+  const failure = new Promise((_, reject) => { rejectWorker = reject; });
+  const scan = async () => {
+    worker = await tesseract.createWorker("eng", 1, {
+      workerPath: new URL("worker.min.js", assets).href,
+      corePath: new URL("tesseract-core-lstm.wasm.js", assets).href,
+      langPath: assets.href,
+      workerBlobURL: false,
+      errorHandler: error => rejectWorker(new Error(String(error))),
+      logger: ({ status, progress }) => {
+        if (!expired && status === "recognizing text") onProgress?.(progress);
+      }
+    });
+    if (expired) { await worker.terminate(); return ""; }
+    await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.AUTO });
+    return (await worker.recognize(source)).data.text;
+  };
+  try {
+    return await Promise.race([scan(), failure, new Promise((_, reject) => {
+      timer = setTimeout(() => { expired = true; reject(new Error("Photo scan timed out.")); }, 45000);
+    })]);
+  } finally {
+    clearTimeout(timer);
+    if (worker) await worker.terminate();
+  }
+}
+
+function imageCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 2600 / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  return canvas;
+}
+
+async function readPhoto(file, onProgress) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode().catch(() => {
+      throw new Error("This photo format couldn’t be opened. Try a screenshot, JPEG or PNG.");
+    });
+    const canvas = imageCanvas(image.naturalWidth, image.naturalHeight);
+    const context = canvas.getContext("2d", { alpha: false });
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return extractPayFigures(await scanImage(canvas, onProgress));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function readPayslip(file, onProgress) {
+  if (file.size > 20 * 1024 * 1024) throw new Error("Choose a payslip under 20 MB.");
   if (/\.txt$/i.test(file.name) || file.type === "text/plain") return extractPayFigures(await file.text());
-  const isImage = /\.(png|jpe?g)$/i.test(file.name) || file.type?.startsWith("image/");
-  if (isImage) throw new Error("Choose a PDF, text, or image payslip. Images require manual rate entry — no automatic extraction.");
-  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") throw new Error("Choose a PDF or text payslip.");
+  const isImage = /\.(png|jpe?g|heic|heif|webp|avif)$/i.test(file.name) ||
+    /^image\/(png|jpeg|heic|heif|webp|avif)$/.test(file.type);
+  if (isImage) return readPhoto(file, onProgress);
+  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") throw new Error("Choose a photo, PDF or text payslip.");
 
   const pdfjs = await import("./vendor/pdfjs/pdf.min.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdfjs/pdf.worker.min.mjs", import.meta.url).href;
@@ -58,7 +119,17 @@ export async function readPayslip(file) {
       const content = await (await doc.getPage(i)).getTextContent();
       pages.push(content.items.map(item => (item.str || "") + (item.hasEOL ? "\n" : " ")).join(""));
     }
-    if (!pages.join("").trim()) throw new Error("No selectable text found. Use a text PDF or enter your pay manually.");
+    const figures = extractPayFigures(pages.join("\n"));
+    if (Object.keys(figures).length || pages.some(text => text.trim().length > 80)) return figures;
+    if (doc.numPages > 4) throw new Error("Choose a scanned payslip with four pages or fewer.");
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const original = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: 2400 / Math.max(original.width, original.height) });
+      const canvas = imageCanvas(viewport.width, viewport.height);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      pages[i - 1] = await scanImage(canvas, progress => onProgress?.((i - 1 + progress) / doc.numPages));
+    }
     return extractPayFigures(pages.join("\n"));
   } finally {
     await loading.destroy();
