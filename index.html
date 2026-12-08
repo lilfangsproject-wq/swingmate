@@ -122,6 +122,7 @@
     }
 
     button, input, select, textarea { font: inherit; color: inherit; }
+    button, a, summary, label, select { touch-action: manipulation; }
     button {
       border: 0;
       background: transparent;
@@ -355,6 +356,9 @@
       border-top: 1px dashed var(--border);
     }
     .today-facts-title { margin: 0.4rem 0 0; font-size: 1.15rem; }
+    .roster-settings { display: block; }
+    .roster-settings summary { cursor: pointer; font-weight: 700; }
+    .roster-settings-body { display: grid; gap: 0.85rem; margin-top: 1rem; }
 
     .big-num {
       font-size: clamp(2.4rem, 5.2vw, 3.2rem);
@@ -448,9 +452,19 @@
       border: 1px solid var(--border);
       background: var(--input-bg);
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: max(16px, 1rem);
     }
     textarea { min-height: 4.8rem; resize: vertical; }
+
+    /* Prevent focus zoom in Safari, including on iPhones in landscape. */
+    @media (any-pointer: coarse) {
+      html { touch-action: manipulation; }
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+      select, textarea, [contenteditable]:not([contenteditable="false"]) {
+        font-size: max(16px, 1rem);
+        touch-action: manipulation;
+      }
+    }
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
@@ -1175,7 +1189,6 @@
         if (!Array.isArray(flights) || flights.length === 0) return false;
         var sorted = flights.slice().sort(function (a, b) { return (a.departureDate || "").localeCompare(b.departureDate || ""); });
         var flyIn = sorted.find(function (f) { return f.direction === "in"; }) || sorted[0];
-        var flyOut = sorted.find(function (f) { return f.direction === "out" && f.departureDate >= flyIn.departureDate; });
         var changed = false;
 
         if (flyIn.origin && flyIn.origin.length === 3) { state.roster.homeAirport = flyIn.origin; changed = true; }
@@ -1184,35 +1197,43 @@
           if (!state.roster.siteName && FIFO_AIRPORTS[flyIn.destination]) state.roster.siteName = FIFO_AIRPORTS[flyIn.destination];
           changed = true;
         }
-        if (flyIn.departureDate) {
-          state.roster.startDate = flyIn.departureDate;
-          changed = true;
-        }
-        if (flyIn && flyOut && flyIn.departureDate && flyOut.departureDate) {
-          var onSpan = Math.round((parseISO(flyOut.departureDate) - parseISO(flyIn.departureDate)) / 86400000) + 1;
-          if (onSpan >= 5 && onSpan <= 30) {
-            state.roster.onDays = onSpan;
-            // Find next fly-in after fly-out to infer exact R&R days
-            var nextIn = sorted.find(function (f) { return f.direction === "in" && f.departureDate > flyOut.departureDate; });
-            if (nextIn) {
-              var offSpan = Math.round((parseISO(nextIn.departureDate) - parseISO(flyOut.departureDate)) / 86400000) - 1;
-              if (offSpan >= 3 && offSpan <= 30) state.roster.offDays = offSpan;
-            } else if (onSpan === 8) {
-              state.roster.offDays = 6;
-            } else if (onSpan === 14) {
-              state.roster.offDays = 7;
-            } else if (onSpan === 7) {
-              state.roster.offDays = 7;
-            }
-            state.roster.label = state.roster.onDays + "/" + state.roster.offDays;
-            changed = true;
-          }
-        }
         if (changed) {
           state.setupDone = true;
           save();
         }
         return changed;
+      }
+
+      function isCalendarDate(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+        var date = new Date(value + "T12:00:00Z");
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+      }
+
+      function alignRosterToFlights() {
+        var roster = state.roster;
+        if (!["same-day", "next-day"].includes(roster.flightRosterMode)) return false;
+        var lead = roster.flightRosterMode === "next-day" ? 1 : 0;
+        var today = todayISO();
+        var cycle = getRosterCycleStats(roster).cyc;
+        var starts = state.flights.filter(function (flight) {
+          return isRosterFlyIn(flight, roster);
+        }).map(function (flight) {
+          return isCalendarDate(flight.arrivalDate) && flight.arrivalDate >= flight.departureDate ? flight.arrivalDate : flight.departureDate;
+        }).filter(isCalendarDate).map(function (date) { return addDays(date, lead); }).sort();
+        var current = starts.filter(function (date) { return date <= today && addDays(date, cycle) > today; }).pop();
+        var start = current || starts.find(function (date) { return date >= today; });
+        if (!start || roster.startDate === start) return false;
+        roster.startDate = start;
+        return true;
+      }
+
+      function isRosterFlyIn(flight, roster) {
+        var home = String(roster.homeAirport || "").toUpperCase();
+        var site = String(roster.siteAirport || "").toUpperCase();
+        return flight && flight.direction === "in" && isCalendarDate(flight.departureDate) &&
+          (!home || String(flight.origin || "").toUpperCase() === home) &&
+          (!site || String(flight.destination || "").toUpperCase() === site);
       }
 
       function uid() { return Math.random().toString(36).slice(2, 9); }
@@ -1238,6 +1259,7 @@
             onDays: 14,
             offDays: 7,
             startDate: todayISO(),
+            flightRosterMode: "manual",
             siteName: "",
             homeAirport: "PER",
             siteAirport: "",
@@ -1335,6 +1357,7 @@
         _syncTimer = setTimeout(function () { pushStateNow(); }, 1200);
       }
       function save(skipRemote) {
+        if (alignRosterToFlights()) skipRemote = false;
         if (!skipRemote) state.updatedAt = Date.now();
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
         if (!skipRemote) pushStateSilent();
@@ -2649,9 +2672,13 @@
         var dim = new Date(yr, mo + 1, 0).getDate();
         var fMap = {};
         (state.flights || []).forEach(function (f) {
-          if (!f || !f.departureDate) return;
+          if (!f || !isCalendarDate(f.departureDate)) return;
           if (!fMap[f.departureDate]) fMap[f.departureDate] = [];
           fMap[f.departureDate].push(f);
+          if (isCalendarDate(f.arrivalDate) && f.arrivalDate > f.departureDate) {
+            if (!fMap[f.arrivalDate]) fMap[f.arrivalDate] = [];
+            fMap[f.arrivalDate].push(f);
+          }
         });
         var pr = state.roster.partnerRoster;
         var cells = ["M","T","W","T","F","S","S"].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join("");
@@ -2664,13 +2691,14 @@
           var onSiteHol = hol && inf.onSite;
           if (onSiteHol) onSiteHols.push({ day: d, name: hol });
           var dayFlights = fMap[iso] || [];
+          var travelOnly = !inf.onSite && dayFlights.length > 0;
           var flightBadge = dayFlights.length
             ? '<span class="cal-flight" aria-label="' + dayFlights.length + ' flight(s)">✈' + (dayFlights.length > 1 ? dayFlights.length : '') + '</span>'
             : '';
           var bothOff = pr && !inf.onSite && !computeDayInfo(iso, pr).onSite;
           var matchBadge = bothOff ? '<span class="cal-match" title="Both on R&R">★</span>' : '';
           var cls = "cal-day " + (inf.shiftType === "night" ? "night" : (inf.onSite ? "site" : "rr")) + (iso===todayISO()?" today":"") + (onSiteHol?" pubhol":"") + (iso===state.ui.selectedDay?" sel":"");
-          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + matchBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
+          cells += '<button type="button" class="' + cls + '" data-day="' + iso + '"><strong>' + d + '</strong><span style="font-size:0.62rem;color:var(--muted);">' + (travelOnly ? "Travel" : inf.shiftType === "night" ? "N"+inf.day : (inf.onSite ? "D"+inf.day : "R&R")) + '</span>' + flightBadge + matchBadge + (onSiteHol ? '<span class="cal-hol">PH</span>' : '') + '</button>';
         }
         var si = dayInfo(state.ui.selectedDay);
         var selHol = getWAHoliday(state.ui.selectedDay);
@@ -2682,13 +2710,18 @@
         var selMatch = pr && !si.onSite && !computeDayInfo(state.ui.selectedDay, pr).onSite;
         var selDayLabel = (si.shiftType === "night"
           ? ("Night Shift (N" + si.day + ")")
-          : (si.onSite ? ("On Site (Day " + si.day + ")") : ("R&amp;R (Day " + si.day + ")"))) + (selMatch ? ' · <strong style="color:var(--green);">★ Both off</strong>' : '');
+          : (si.onSite ? ("On Site (Day " + si.day + ")") : (selFlights.length ? "Travel day · no shift" : ("R&amp;R (Day " + si.day + ")")))) + (selMatch ? ' · <strong style="color:var(--green);">★ Both off</strong>' : '');
         var overlaps = pr ? upcomingOverlapRR(90).slice(0, 3) : [];
+        var settingsOpen = document.getElementById("roster-settings")?.open ?? !state.setupDone;
+        var alignMode = state.roster.flightRosterMode || "manual";
 
         return (
           '<div class="tile span-12">' +
             '<div class="tile-head"><h2>' + esc(mName) + '</h2><div style="display:flex;gap:0.35rem;"><button type="button" class="btn btn-secondary btn-sm" id="c-prev">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next">→</button></div></div>' +
             '<div class="cal-grid">' + cells + '</div>' +
+            (alignMode === "manual" && state.flights.some(function (f) { return isRosterFlyIn(f, state.roster); })
+              ? '<button type="button" class="btn btn-secondary btn-sm" id="start-after-arrival">Fly in early? Start work next day</button>'
+              : '') +
             (onSiteHols.length ? '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + onSiteHols.map(function(h){ return '<span class="badge site">WA Public Holiday on site: ' + h.day + ' — ' + esc(h.name) + '</span>'; }).join("") + '</div>' : '') +
             '<div class="tile-head" style="padding-top:0.6rem;border-top:1px solid var(--border);">' +
               '<span class="sub-txt"><strong>' + fmtDate(state.ui.selectedDay) + '</strong> · ' + selDayLabel + (selHol ? (' · <strong style="color:var(--accent);">' + esc(selHol) + '</strong>') : '') + '</span>' +
@@ -2719,7 +2752,9 @@
               ) : '<p class="sub-txt">No shared R&amp;R days in the next 90 days.</p>') +
             '</div>'
           ) : '') +
-          '<div class="tile span-12">' +
+          '<details class="tile span-12 roster-settings" id="roster-settings"' + (settingsOpen ? ' open' : '') + '>' +
+            '<summary>Roster settings · ' + esc(state.roster.label) + '</summary>' +
+            '<div class="roster-settings-body">' +
             '<div class="tile-head"><h2>Roster pattern</h2><span class="badge site">' + (isCustomActive ? (esc(state.roster.label) + ' (' + cycStats.on + ' on / ' + cycStats.off + ' off)') : (state.roster.onDays + ' on / ' + state.roster.offDays + ' off')) + '</span></div>' +
             '<div class="chips">' + presets.map(function(p){
               var act = !isCustomActive && Number(state.roster.onDays)===p.on && Number(state.roster.offDays)===p.off;
@@ -2730,6 +2765,12 @@
               '<div class="field"><label for="r-off">R&amp;R days</label><input id="r-off" type="number" min="1" max="90" value="'+esc(state.roster.offDays)+'"></div>' +
               '<div class="field"><label for="r-start">Swing start</label><input id="r-start" type="date" value="'+esc(state.roster.startDate)+'"></div>' +
             '</div>' +
+            '<div class="field"><label for="r-flight-mode">Line up work days with fly-in bookings</label>' +
+              '<select id="r-flight-mode">' +
+                '<option value="manual"' + (alignMode === "manual" ? " selected" : "") + '>Keep my roster dates</option>' +
+                '<option value="same-day"' + (alignMode === "same-day" ? " selected" : "") + '>First shift on arrival day</option>' +
+                '<option value="next-day"' + (alignMode === "next-day" ? " selected" : "") + '>First shift the day after arrival</option>' +
+              '</select><p class="sub-txt">Booked flights appear on the calendar. This keeps your work and rest day counts unchanged.</p></div>' +
             '<div style="padding-top:0.75rem;border-top:1px solid var(--border);display:grid;gap:0.65rem;">' +
               '<div class="tile-head"><span class="tile-kicker">CUSTOM MULTI-BLOCK PATTERN (E.G. DAYS + NIGHTS + R&amp;R)</span>' +
                 (isCustomActive ? '<button type="button" class="btn btn-danger btn-sm" id="clear-custom-blocks">Use simple roster</button>' : '') +
@@ -2756,7 +2797,8 @@
                 '<button type="submit" class="btn btn-secondary btn-sm">+ Add block</button>' +
               '</form>' +
             '</div>' +
-          '</div>'
+            '</div>' +
+          '</details>'
         );
       }
 
@@ -3142,6 +3184,12 @@
         if (e.target.id === "c-prev") { state.ui.calMonth--; if (state.ui.calMonth<0){state.ui.calMonth=11;state.ui.calYear--;} render(); return; }
         if (e.target.id === "c-next") { state.ui.calMonth++; if (state.ui.calMonth>11){state.ui.calMonth=0;state.ui.calYear++;} render(); return; }
         if (e.target.id === "c-now") { var n=new Date(); state.ui.calYear=n.getFullYear(); state.ui.calMonth=n.getMonth(); state.ui.selectedDay=todayISO(); render(); return; }
+        if (e.target.id === "start-after-arrival") {
+          state.roster.flightRosterMode = "next-day";
+          save(); render();
+          toast("Work will start the day after a matching fly-in");
+          return;
+        }
 
         var cd = e.target.closest("[data-day]");
         if (cd) { state.ui.selectedDay = cd.getAttribute("data-day"); render(); return; }
@@ -3500,7 +3548,7 @@
         }
         else if (id==="onb-start") { state.roster.startDate = v; save(); }
         else if (id==="onb-site") { state.roster.siteName = v; save(); }
-        else if (id==="r-start") { state.roster.startDate=v; state.setupDone=true; save(); render(); }
+        else if (id==="r-start") { state.roster.startDate=v; state.roster.flightRosterMode="manual"; state.setupDone=true; save(); render(); }
         else if (id==="p-sal") { state.pay.annualSalary=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-flat") { state.pay.flatDayRate=Number(v)||0; save(); updateMoneyDOM(); }
         else if (id==="p-rate") { state.pay.hourlyRate=Number(v)||0; save(); updateMoneyDOM(); }
@@ -3528,6 +3576,11 @@
       });
 
       document.addEventListener("change", function (e) {
+        if (e.target.id === "r-flight-mode") {
+          state.roster.flightRosterMode = e.target.value;
+          save(); render();
+          return;
+        }
         if (e.target.name === "sample-pattern") {
           renderSampleSwing();
           return;
@@ -3553,7 +3606,7 @@
                   state.setupDone = true;
                   state.tab = "Today";
                   save(); render();
-                  toast("All set! Imported " + d.flight.number + " & set your swing");
+                   toast("Imported " + d.flight.number + ". Check your roster pattern in Roster.");
                 } else {
                   toast("Couldn't read that screenshot — try another or Connect Outlook");
                 }
@@ -3673,6 +3726,7 @@
           state.roster.offDays = Math.max(1, Number(document.getElementById("su-off").value) || 7);
           state.roster.label = state.roster.onDays + "/" + state.roster.offDays;
           state.roster.startDate = document.getElementById("su-start").value || todayISO();
+          state.roster.flightRosterMode = "manual";
           state.roster.siteName = document.getElementById("su-site").value.trim();
           state.roster.homeAirport = document.getElementById("su-home").value.trim().toUpperCase() || "PER";
           state.setupDone = true;
@@ -3914,19 +3968,30 @@
             })
             .catch(function () {});
 
-          fetch("./api/flights/" + encodeURIComponent(state.syncCode))
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (data) {
-              if (!data || !Array.isArray(data.flights)) return;
-              var added = 0;
-              data.flights.forEach(function (f) {
-                var dup = state.flights.some(function (x) { return x.number === f.number && x.departureDate === f.departureDate && x.origin === f.origin; });
-                if (!dup) { state.flights.push(f); added++; }
-              });
-              if (added > 0) { save(); render(); tryOpenPendingGrab(); }
-            })
-            .catch(function () {});
+          refreshDeviceFlights();
         }
+      }
+
+      var lastFlightCheck = { code: "", time: 0 };
+      async function refreshDeviceFlights() {
+        var code = state.syncCode;
+        if (!navigator.onLine || !code || (lastFlightCheck.code === code && Date.now() - lastFlightCheck.time < 300000)) return;
+        lastFlightCheck = { code: code, time: Date.now() };
+        try {
+          var response = await fetch("./api/flights/" + encodeURIComponent(code), { cache: "no-store" });
+          if (!response.ok) return;
+          var data = await response.json();
+          if (state.syncCode !== code || !Array.isArray(data.flights)) return;
+          var added = false;
+          data.flights.forEach(function (flight) {
+            if (!flight || state.flights.some(function (existing) {
+              return existing.number === flight.number && existing.departureDate === flight.departureDate && existing.origin === flight.origin;
+            })) return;
+            state.flights.push(flight);
+            added = true;
+          });
+          if (added) { save(); render(); tryOpenPendingGrab(); }
+        } catch (_) {}
       }
 
       var appStarted = false;
@@ -3953,8 +4018,14 @@
       }
 
       window.addEventListener("hashchange", showCurrentView);
+      window.addEventListener("online", function () {
+        if (appStarted && document.getElementById("sample-swing").hidden) refreshDeviceFlights();
+      });
       document.addEventListener("visibilitychange", function () {
-        if (!document.hidden && appStarted && state.tab === "Today" && document.getElementById("sample-swing").hidden) render();
+        if (!document.hidden && appStarted && document.getElementById("sample-swing").hidden) {
+          refreshDeviceFlights();
+          if (state.tab === "Today") render();
+        }
       });
       showCurrentView();
     })();

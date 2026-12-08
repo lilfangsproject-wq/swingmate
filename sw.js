@@ -1,4 +1,4 @@
-const CACHE = "swingmate-v26";
+const CACHE = "swingmate-v27-focus";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./iphone-sharing.html"];
 
 self.addEventListener("install", e => {
