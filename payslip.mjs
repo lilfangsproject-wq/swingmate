@@ -109,7 +109,7 @@ export function extractPayFigures(text) {
   return extractPayslip(text).figures;
 }
 
-async function scanImage(source, onProgress) {
+async function scanImage(source, onProgress, singlePass = false) {
   const { default: tesseract } = await import("./vendor/ocr/tesseract.esm.min.js");
   const assets = new URL("./vendor/ocr/", import.meta.url);
   let worker;
@@ -132,6 +132,7 @@ async function scanImage(source, onProgress) {
     if (expired) { await worker.terminate(); return ""; }
     await worker.setParameters({ tessedit_pageseg_mode: tesseract.PSM.AUTO, preserve_interword_spaces: "1" });
     first = (await worker.recognize(source)).data.text;
+    if (singlePass) return first;
     const figures = extractPayFigures(first);
     const adpSummary = /^Normal\s+/im.test(first) && /taxable income/i.test(first);
     if ((figures.hourlyRate || figures.flatDayRate || figures.annualSalary) && !adpSummary) return first;
@@ -150,6 +151,10 @@ async function scanImage(source, onProgress) {
     clearTimeout(timer);
     if (worker) await worker.terminate();
   }
+}
+
+export function scanScreenshotText(canvas) {
+  return scanImage(canvas, undefined, true);
 }
 
 function imageCanvas(width, height) {

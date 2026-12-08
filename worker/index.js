@@ -498,11 +498,11 @@ async function syncProviderForUser(provider, syncCode, accessToken, env, manual 
     }
   } else if (provider === "microsoft") {
     const keywords = [
-      "Qantas", "Virgin Australia", "Alliance", "Network Aviation", "CTM", "FCM", "Rex", "Jetstar", "Airnorth",
-      "itinerary", "booking confirmation", "e-ticket"
+      "from:Qantas", "subject:Qantas", "subject:itinerary", "subject:flight", "subject:booking",
+      "subject:e-ticket", "from:Virgin", "from:Alliance", "from:CTM", "from:FCM", "from:Rex", "from:Jetstar", "from:Airnorth"
     ];
-    const searchQ = keywords.map(k => `"${k}"`).join(" OR ");
-    const endpoint = `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(`"${searchQ.replaceAll('"', '\\"')}"`)}&$top=${manual ? 25 : 10}&$select=id,subject,receivedDateTime,body`;
+    const searchQ = `"${keywords.join(" OR ")}"`;
+    const endpoint = `https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(searchQ)}&$top=${manual ? 25 : 10}&$select=id,subject,receivedDateTime,body`;
     const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!res.ok) throw new Error(`Outlook search failed (${res.status})`);
     const data = await res.json();
@@ -774,7 +774,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("google", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=43&tab=Flights&connected=google`, 302);
+      return Response.redirect(`${url.origin}/?v=44&tab=Flights&connected=google`, 302);
     }
 
     // OAuth: Start Microsoft / Outlook
@@ -839,7 +839,7 @@ export default {
         );
       }
       ctx.waitUntil(syncProviderForUser("microsoft", st.syncCode, tokData.access_token, env));
-      return Response.redirect(`${url.origin}/?v=43&tab=Flights&connected=microsoft`, 302);
+      return Response.redirect(`${url.origin}/?v=44&tab=Flights&connected=microsoft`, 302);
     }
 
     // OAuth status: GET /api/auth/status/:syncCode
