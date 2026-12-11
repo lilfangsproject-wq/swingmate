@@ -3442,8 +3442,14 @@
 
         return (
           '<div class="tile span-12">' +
-            '<div class="tile-head"><h2 aria-live="polite">' + esc(mName) + '</h2><div class="calendar-month-controls"><button type="button" class="btn btn-secondary btn-sm" id="c-prev" aria-label="Previous month">←</button><button type="button" class="btn btn-secondary btn-sm" id="c-now">Today</button><button type="button" class="btn btn-secondary btn-sm" id="c-next" aria-label="Next month">→</button></div></div>' +
-            '<div class="field"><label for="jump-roster-day">Jump to date</label><input type="date" id="jump-roster-day" value="' + esc(state.ui.selectedDay) + '"></div>' +
+            '<div class="tile-head"><h2 aria-live="polite">' + esc(mName) + '</h2><div class="calendar-month-controls">' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="c-prev" aria-label="Previous month">←</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" id="c-next" aria-label="Next month">→</button>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-tab="Today">Today</button>' +
+            '</div></div>' +
+            '<div class="field"><div class="tile-head"><label for="jump-roster-day">Jump to date</label>' +
+              '<button type="button" class="btn btn-ghost btn-sm" id="c-now">Jump to today</button></div>' +
+              '<input type="date" id="jump-roster-day" value="' + esc(state.ui.selectedDay) + '"></div>' +
             '<div class="cal-grid">' + cells + '</div>' +
             '<div class="calendar-key sub-txt" aria-label="Calendar key"><span><i class="site" aria-hidden="true"></i> Work day</span>' +
               '<span><i class="rr" aria-hidden="true"></i> Day off</span>' + (!local ? '<span><b aria-hidden="true">✈</b> Booked flight</span>' : '') +
@@ -5260,7 +5266,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=54", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=55", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
