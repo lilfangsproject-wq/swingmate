@@ -120,9 +120,9 @@ globalThis.ShiftTools = (() => {
     const next = plan.shifts.find(s => s.startMs > now);
     const shift = active || next || null;
     const target = active ? active.endMs : next?.startMs;
-    const smokoMs = reminders(plan, now)[0]?.smokoMs;
+    const smokoMs = active ? active.breaks.find(at => at >= now) ?? null : null;
     return { phase: active ? "working" : next ? "upcoming" : plan.missingHours ? "unconfigured" : "off",
-      shift, shiftRemainingMs: shift ? target - now : null, smokoRemainingMs: smokoMs == null ? null : smokoMs - now };
+      shift, shiftRemainingMs: shift ? target - now : null, smokoMs, smokoRemainingMs: smokoMs == null ? null : smokoMs - now };
   }
 
   const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -271,7 +271,22 @@ globalThis.ShiftTools = (() => {
       find("clock").textContent = counter.shift ? `${counter.shift.kind === "day" ? "Day" : "Night"} shift ${counter.phase === "working" ? "ends" : "starts"} in ${duration(counter.shiftRemainingMs)}` :
         counter.phase === "unconfigured" ? "Set shift times to start the countdown." : "No shifts in the next 90 days.";
       const breaks = reminders(plan, now);
-      find("break").textContent = breaks.length ? `${duration(counter.smokoRemainingMs)} until smoko · ${instantFormat.format(breaks[0].smokoMs)}` : "No upcoming smoko configured.";
+      let breakText = "No upcoming smoko configured.";
+      if (counter.phase === "working") {
+        if (counter.smokoMs != null) {
+          breakText = `${duration(counter.smokoRemainingMs)} until smoko · ${instantFormat.format(counter.smokoMs)}`;
+        } else if (counter.shift.breaks.length) {
+          breakText = "No more smokos left on this shift.";
+        } else {
+          breakText = "No smoko set for this shift.";
+        }
+      } else if (counter.phase === "upcoming") {
+        const nextBreak = counter.shift.breaks.find(at => at >= now);
+        breakText = nextBreak != null
+          ? `Next shift smoko · ${instantFormat.format(nextBreak)}`
+          : breaks.length ? "No smoko set for your next shift." : "No upcoming smoko configured.";
+      }
+      find("break").textContent = breakText;
       const key = breaks[0]?.smokoMs ?? "";
       if (key !== choiceKey) {
         const prior = choices.value;

@@ -370,7 +370,9 @@
     .today-facts-title { margin: 0.4rem 0 0; font-size: 1.15rem; }
     .roster-settings { display: block; }
     .roster-settings summary { cursor: pointer; font-weight: 700; }
-    .roster-settings-body { display: grid; gap: 0.85rem; margin-top: 1rem; }
+    .roster-settings-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; margin-top: 1rem; min-width: 0; }
+    .roster-settings-body > * { min-width: 0; }
+    .roster-settings-body > .span-12 { grid-column: 1; }
     .payslip-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .payslip-actions .btn { flex: 1 1 auto; }
     .pay-hero { display: grid; gap: 0.4rem; }
@@ -475,6 +477,16 @@
       color: var(--text);
       font-size: max(16px, 1rem);
     }
+    select {
+      padding-right: 2.2rem;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.7rem center;
+      background-size: 1rem;
+    }
+    [data-theme="daylight"] select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
     textarea { min-height: 4.8rem; resize: vertical; }
 
     /* Keep Safari from zooming editable controls, including on iPhones in landscape. */
@@ -500,6 +512,44 @@
       border-radius: 0.9rem;
       background: var(--card-inner);
       border: 1px solid var(--border);
+    }
+    .row-item.link-code-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-content: stretch;
+      align-items: stretch;
+      gap: 0.55rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .link-code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .link-code-value {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      color: var(--accent);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      user-select: all;
+    }
+    .link-device-form {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .link-device-form input {
+      flex: 1 1 12rem;
+      min-width: 0;
     }
 
     .empty-box {
@@ -613,6 +663,16 @@
     .flight-card .secondary-options { padding-block: 0; }
     .flight-card .secondary-options > summary { color: var(--muted); font-size: 0.85rem; }
     #shift-edit-hours[hidden] { display: none; }
+    #shift-edit-status:empty { display: none; }
+    .shift-choice-group { border: 0; margin: 0; padding: 0; }
+    .shift-choice-group legend { font-size: 0.76rem; font-weight: 600; color: var(--muted); margin-bottom: 0.3rem; padding: 0; }
+    .shift-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+    .shift-choice { cursor: pointer; text-align: center; padding: 0.5rem 0.6rem; border-radius: 0.75rem; color: var(--text); }
+    .shift-choice.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); }
+    .shift-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 360px) {
+      .shift-choices { grid-template-columns: 1fr; }
+    }
     .checklist-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
     .checklist-entry label { grid-column: 1 / -1; }
     .prog-bg { height: 9px; border-radius: 999px; background: var(--card-inner); overflow: hidden; }
@@ -1020,7 +1080,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./smoko-push.js?v=53"></script>
-  <script src="./shift-tools.js?v=54"></script>
+  <script src="./shift-tools.js?v=55"></script>
   <script src="./today-tools.js?v=50"></script>
   <script src="./finance-scan.js?v=49"></script>
   <script src="./partner-sync.js?v=49"></script>
@@ -3070,20 +3130,31 @@
         return !localShift(date) && !(previous && previous.end <= previous.start && previous.end !== "00:00");
       }
 
+      function shiftChoiceSummary(kind, start, end) {
+        if (kind === "off") return "Day off / leave selected.";
+        return (kind === "night" ? "Night shift" : "Day shift") + " · " + shiftHoursLabel({ start: start, end: end }) + ".";
+      }
+
       function showShiftEdit(date) {
         var shift = localShift(date);
         var kind = shift ? (shift.night ? "night" : "day") : "off";
+        var hours = state.roster.shiftHours || {};
+        var start = shift?.start || hours.dayStart || "07:00";
+        var end = shift?.end || hours.dayEnd || "15:00";
         openModal('<div class="tile-head"><h2>Change shift · ' + esc(fmtDate(date)) + '</h2>' +
           '<button type="button" class="btn btn-secondary btn-sm" data-close-modal="1">Close</button></div>' +
           '<p class="sub-txt">Changes apply to this date only. Your repeating roster and pay settings stay the same.</p>' +
-          '<form class="action-stack" id="shift-edit-form" data-date="' + date + '">' +
-          '<div class="field"><label for="shift-edit-type">Shift</label><select id="shift-edit-type" name="type">' +
+          '<form class="action-stack" id="shift-edit-form" data-date="' + date + '" data-selected-type="' + kind + '">' +
+          '<fieldset class="field shift-choice-group"><legend>Shift</legend><div class="shift-choices" id="shift-edit-type">' +
           [["day", "Day shift"], ["night", "Night shift"], ["off", "Day off / leave"]].map(function (option) {
-            return '<option value="' + option[0] + '"' + (kind === option[0] ? ' selected' : '') + '>' + option[1] + '</option>';
-          }).join("") + '</select></div>' +
+            var active = kind === option[0];
+            return '<label class="chip shift-choice' + (active ? ' active' : '') + '">' +
+              '<input class="sr-only" type="radio" name="type" value="' + option[0] + '"' + (active ? ' checked' : '') + '>' +
+              '<span>' + option[1] + '</span></label>';
+          }).join("") + '</div></fieldset>' +
           '<div class="grid-2" id="shift-edit-hours"' + (kind === "off" ? ' hidden' : '') + '>' +
-          '<div class="field"><label for="shift-edit-start">Start</label><input id="shift-edit-start" name="start" type="time" value="' + esc(shift?.start || "07:00") + '" required></div>' +
-          '<div class="field"><label for="shift-edit-end">Finish</label><input id="shift-edit-end" name="end" type="time" value="' + esc(shift?.end || "15:00") + '" required></div></div>' +
+          '<div class="field"><label for="shift-edit-start">Start</label><input id="shift-edit-start" name="start" type="time" value="' + esc(start) + '"' + (kind === "off" ? ' disabled' : ' required') + '></div>' +
+          '<div class="field"><label for="shift-edit-end">Finish</label><input id="shift-edit-end" name="end" type="time" value="' + esc(end) + '"' + (kind === "off" ? ' disabled' : ' required') + '></div></div>' +
           '<p class="sub-txt" id="shift-edit-status" role="status"></p><button class="btn btn-primary" type="submit">Save change</button>' +
           (state.roster.shiftEdits?.[date] ? '<button class="btn btn-secondary" type="button" id="reset-shift-edit">Restore roster shift</button>' : '') +
           '</form>');
@@ -3823,12 +3894,16 @@
           (!accountProfile ? '<div class="tile span-12">' +
             '<div class="tile-head"><h2>Link another device</h2></div>' +
             '<p class="sub-txt">Your roster, flights, camp room, pay, and checklist back up automatically. To open the same setup on another phone or iPad, copy your link code below and paste it on the new device.</p>' +
-            '<div class="row-item" style="flex-wrap:wrap;">' +
-              '<code style="font-size:0.95rem;color:var(--accent);font-weight:700;">' + esc(state.syncCode) + '</code>' +
-              '<button type="button" class="btn btn-primary btn-sm" id="copy-link-code">Copy link code</button>' +
+            '<div class="row-item link-code-box">' +
+              '<div class="link-code-head">' +
+                '<span class="tile-kicker">Your link code</span>' +
+                '<button type="button" class="btn btn-primary btn-sm" id="copy-link-code">Copy link code</button>' +
+              '</div>' +
+              '<code class="link-code-value" id="link-code-value">' + esc(state.syncCode) + '</code>' +
             '</div>' +
-            '<form id="link-device-form" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">' +
-              '<input id="link-code-in" type="text" placeholder="Paste code from your other device" style="flex:1;min-width:12rem;">' +
+            '<form id="link-device-form" class="link-device-form">' +
+              '<label for="link-code-in" class="sr-only">Link code from your other device</label>' +
+              '<input id="link-code-in" type="text" placeholder="Paste code from your other device">' +
               '<button type="submit" class="btn btn-secondary btn-sm">Link this device</button>' +
             '</form>' +
           '</div>' : '') +
@@ -4590,6 +4665,22 @@
         if (e.target.id === "open-overlap-modal" || e.target.id === "open-overlap-modal-2") { showOverlapModal(); return; }
         if (e.target.id === "clear-overlap-btn") { state.roster.partnerRoster = null; save(); closeModal(); render(); toast("Roster overlap cleared"); return; }
         if (e.target.id === "edit-selected-shift" && isResidential()) { showShiftEdit(state.ui.selectedDay); return; }
+        var shiftChoice = e.target.closest && e.target.closest("#shift-edit-form .shift-choice");
+        if (shiftChoice) {
+          var shiftRadio = shiftChoice.querySelector('input[type="radio"]');
+          var shiftForm = shiftRadio && shiftRadio.form;
+          if (shiftRadio && shiftForm && shiftRadio.checked && shiftForm.dataset.selectedType === shiftRadio.value) {
+            var shiftStatus = document.getElementById("shift-edit-status");
+            if (shiftStatus) {
+              shiftStatus.textContent = shiftRadio.value === "off"
+                ? "Day off / leave is already selected for this date. Pick Day shift or Night shift to change it."
+                : (shiftRadio.value === "night" ? "Night shift" : "Day shift") + " is already selected for this date (" +
+                  shiftHoursLabel({ start: shiftForm.elements.start.value, end: shiftForm.elements.end.value }) +
+                  "). Pick another shift or adjust the times below.";
+            }
+          }
+          return;
+        }
         if (e.target.id === "reset-shift-edit" && isResidential()) {
           var date = e.target.form.dataset.date;
           delete state.roster.shiftEdits[date];
@@ -4842,13 +4933,28 @@
       });
 
       document.addEventListener("change", function (e) {
-        if (e.target.id === "shift-edit-type") {
+        if (e.target.name === "type" && e.target.form && e.target.form.id === "shift-edit-form") {
+          var shiftForm = e.target.form;
           var off = e.target.value === "off";
+          shiftForm.dataset.selectedType = e.target.value;
           document.getElementById("shift-edit-hours").hidden = off;
+          shiftForm.elements.start.disabled = off;
+          shiftForm.elements.end.disabled = off;
+          shiftForm.elements.start.required = !off;
+          shiftForm.elements.end.required = !off;
+          shiftForm.querySelectorAll(".shift-choice").forEach(function (label) {
+            label.classList.toggle("active", label.querySelector("input").checked);
+          });
           var hours = state.roster.shiftHours || {};
           var night = e.target.value === "night";
-          e.target.form.elements.start.value = night ? hours.nightStart || "19:00" : hours.dayStart || "07:00";
-          e.target.form.elements.end.value = night ? hours.nightEnd || "07:00" : hours.dayEnd || "15:00";
+          if (!off) {
+            shiftForm.elements.start.value = night ? hours.nightStart || "19:00" : hours.dayStart || "07:00";
+            shiftForm.elements.end.value = night ? hours.nightEnd || "07:00" : hours.dayEnd || "15:00";
+          }
+          var shiftStatus = document.getElementById("shift-edit-status");
+          if (shiftStatus) {
+            shiftStatus.textContent = shiftChoiceSummary(e.target.value, shiftForm.elements.start.value, shiftForm.elements.end.value) + " Save change to apply.";
+          }
           return;
         }
         if (e.target.id === "booked-flight-month" && /^\d{4}-\d{2}$/.test(e.target.value)) {
@@ -5266,7 +5372,7 @@
           hadAppController = !!navigator.serviceWorker.controller;
         });
         window.addEventListener("load", function () {
-          navigator.serviceWorker.register("./sw.js?v=55", { updateViaCache: "none" }).then(function (registration) {
+          navigator.serviceWorker.register("./sw.js?v=56", { updateViaCache: "none" }).then(function (registration) {
             appWorkerRegistration = registration;
             checkAppUpdate();
           }).catch(function () {});
