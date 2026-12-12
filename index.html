@@ -789,6 +789,52 @@
       .intro-switch button,.intro-tabs button { font-size: .8rem; }
     }
 
+    body:has(.shift-intro) { background:#0b111c; }
+    .shift-intro {
+      color-scheme:dark; --text:#f2f7ff; --muted:#bdcce0; --card-2:#152336;
+      --accent:#50e3ae; --accent-strong:#36d7a1; --accent-text:#06271e;
+      --green-bg:#173e3c; color:var(--text); align-items:center;
+      grid-template-columns:1fr 1.04fr; gap:7%; container-type:inline-size;
+    }
+    .intro-lead { gap:1.35rem; }
+    .shift-intro h1 { font-size:min(5.65cqw,3.65rem); line-height:1.04; }
+    .shift-intro .intro-lead>p { font-size:1.08rem; line-height:1.6; }
+    .intro-actions { display:flex; gap:.75rem; }
+    .intro-actions .btn { flex:auto; padding-inline:.65rem; }
+    .shift-intro .btn-secondary { background:#192535; color:var(--text); border:1px solid #334457; }
+    .shift-intro .btn-primary { background:var(--accent-strong); color:var(--accent-text); }
+    .shift-intro [hidden] { display:none; }
+    .shift-intro .intro-demo { grid-area:auto; gap:.88rem; }
+    .intro-demo h2,.intro-start h2 { letter-spacing:-.035em; font-size:1.35rem; }
+    .intro-demo h2:focus,.intro-start h2:focus { outline:none; }
+    .intro-tabs [aria-pressed=true] { color:var(--accent); }
+    .intro-display {
+      position:relative; overflow:hidden; background:#122f40; border-color:#285364;
+      align-content:start; min-height:310px; padding-bottom:5.6rem;
+    }
+    .intro-display .eyebrow { color:#a7f4d8; }
+    .intro-display p { color:#d3e4ef; }
+    .intro-scene { position:absolute; inset:auto 0 0; width:100%; height:94px; }
+    .intro-strip { position:absolute; inset:auto 1.5rem 1.2rem; }
+    .intro-strip .off { background:#87b6ea; }
+    .intro-tabs button:hover,.intro-switch button:not([aria-pressed=true]):hover { background:#223950; }
+    .intro-tour { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+    .intro-tour button { color:var(--accent); font-weight:700; min-height:44px; }
+    .intro-start { border-top:1px solid #334457; padding-top:1rem; }
+    .intro-lead .intro-links { gap:.1rem 1rem; }
+    @media(max-width:820px) {
+      .shift-intro { grid-template-columns:minmax(0,1fr); gap:1.65rem; }
+      .shift-intro h1 { font-size:min(12cqw,3rem); }
+      .shift-intro .intro-lead>p { font-size:.94rem; }
+      .shift-intro .intro-lead { gap:.9rem; }
+      .shift-intro .intro-demo { gap:.65rem; }
+      .intro-actions { gap:.5rem; }
+      .intro-actions .btn { font-size:.88rem; padding-inline:.4rem; }
+      .intro-display { min-height:255px; padding-bottom:5rem; }
+      .intro-scene { height:80px; }
+      .intro-strip { inset:auto 1rem .8rem; }
+    }
+
     /* First-time Welcome / Intro Flow */
     .onb-wrap {
       grid-column: span 12;
@@ -2990,6 +3036,7 @@
       // These examples never change the user's roster or pay settings.
       var introMode = "local";
       var introPage = "Today";
+      var touring = false;
       function examplePanel() {
         var local = introMode === "local";
         var examples = local ? {
@@ -3008,33 +3055,43 @@
         var segments = Array.from({ length: local ? 7 : 21 }, function (_, day) {
           return '<i class="' + (day >= (local ? 5 : 14) ? 'off' : day === (local ? 2 : 11) ? 'current' : '') + '"></i>';
         }).join("");
-        return '<div class="intro-tabs">' + TABS.filter(function (tab) { return examples[tab.t]; }).map(function (tab) {
+        var choices = TABS.filter(function (tab) { return examples[tab.t]; });
+        var following = choices[choices.findIndex(function (tab) { return tab.t === introPage; }) + 1];
+        return '<div class="intro-tabs">' + choices.map(function (tab) {
           return '<button type="button" data-example="' + tab.t + '" aria-pressed="' + (introPage === tab.t) + '">' + tab.i + tab.t + '</button>';
         }).join("") + '</div><div class="intro-display">' +
           '<div class="eyebrow">Example · ' + (local ? '5 on / 2 off' : '14 on / 7 off') + '</div>' +
           '<strong>' + item[0] + '</strong><h3>' + item[1] + '</h3><p>' + item[2] + '</p>' +
+          '<svg class="intro-scene" aria-hidden="true" viewBox="0 0 440 94" preserveAspectRatio="none">' +
+          '<circle cx="338" cy="40" r="29" fill="#ffcf8a"/><path fill="#356779" d="M0 45L56 29 85 34 125 22 198 42 250 35 304 48 382 25 440 36V94H0Z"/>' +
+          '<path fill="#1e5359" d="M0 27L85 44 134 40 210 53 324 36 380 46 440 27V94H0Z"/>' +
+          '<path fill="#0b2935" d="M0 47Q80 35 146 49T313 51L440 39V94H0Z"/></svg>' +
           '<div class="intro-strip" aria-hidden="true">' + segments + '</div></div>' +
+          (touring ? '<div class="intro-tour"><p>Sample only</p><button type="button" id="tour-next">' +
+            (introPage === "Time off" ? "Get started" : "Next · " + following.t + " →") + '</button></div>' : '') +
           (local ? '' : '<a class="btn btn-ghost" href="#sample-swing">Compare more FIFO rosters →</a>');
       }
 
       function welcomeScreen() {
         return '<section class="shift-intro">' +
           '<div class="intro-lead"><div class="welcome-brand"><img src="./icon-192.png?v=41" alt="" width="58" height="58">SwingMate</div>' +
-          '<h1>Shift work, <span>made easier.</span></h1>' +
-          '<p>See when you’re working, what you could earn and which weekends are yours. Set your roster once and plan life around your shifts.</p></div>' +
-          '<section class="intro-demo" aria-label="Sample roster"><h2>Try a sample roster</h2>' +
-          '<p>Explore the tabs. Nothing here is saved.</p>' +
-          '<div class="intro-switch" role="group" aria-label="Sample work pattern">' +
-          '<button type="button" data-example-mode="local" aria-pressed="' + (introMode === "local") + '">Local · 5 on / 2 off</button>' +
-          '<button type="button" data-example-mode="fifo" aria-pressed="' + (introMode === "fifo") + '">FIFO · 14 on / 7 off</button></div>' +
-          '<div id="intro-example">' + examplePanel() + '</div></section>' +
-          '<section class="intro-start"><h2>Make it yours</h2>' +
-          '<p>Use a payslip for local shifts or a booking for FIFO, or enter your roster by hand. Then check Today for your next shift and Pay for estimated earnings.</p>' +
+          '<h1>Know your shifts. <span>Plan your life.</span></h1>' +
+          '<p>Set your roster once. SwingMate shows you when you’re working, what you could earn and which weekends are yours.</p>' +
+          '<div class="intro-actions"><button class="btn btn-primary" id="explore-intro">Explore SwingMate</button>' +
+          '<button class="btn btn-secondary" id="begin-intro" aria-controls="intro-setup" aria-expanded="false">Get started</button></div>' +
+          '<section class="intro-start" hidden id="intro-setup"><h2 tabindex="-1">How do you work?</h2>' +
+          '<p>Start with a payslip, a flight booking or just your roster. You’ll land on Today with your next shift and a countdown to your break.</p>' +
           '<button type="button" class="btn btn-primary" id="setup-residential">I work locally</button>' +
           '<button type="button" class="btn btn-secondary" data-onb-go="2">I fly to work (FIFO)</button>' +
           '<div class="intro-links">' + (accountSession ? '<span>You’re signed in.</span>' : accountSupported ? '<a href="./api/account/google">Sign in with Google</a>' : '') +
           '<button type="button" id="onb-skip">Skip setup for now</button>' +
-          '<a href="./privacy.html?v=52" target="_blank" rel="noopener">Privacy policy</a></div></section></section>';
+          '<a href="./privacy.html?v=52" target="_blank" rel="noopener">Privacy policy</a></div></section></div>' +
+          '<section class="intro-demo" aria-label="Sample roster"><h2 tabindex="-1">Try a sample roster</h2>' +
+          '<p>Explore the tabs. Nothing here is saved.</p>' +
+          '<div class="intro-switch" role="group" aria-label="Sample work pattern">' +
+          '<button type="button" data-example-mode="local" aria-pressed="' + (introMode === "local") + '">Local · 5 on / 2 off</button>' +
+          '<button type="button" data-example-mode="fifo" aria-pressed="' + (introMode === "fifo") + '">FIFO · 14 on / 7 off</button></div>' +
+          '<div id="intro-example">' + examplePanel() + '</div></section></section>';
       }
 
       function viewOnboarding() {
@@ -4289,6 +4346,27 @@
 
       /* Global Delegation */
       document.addEventListener("click", function (e) {
+        var action = e.target.closest("#explore-intro, #begin-intro, #tour-next");
+        if (action) {
+          var next = action.id === "tour-next";
+          if (action.id === "begin-intro" || (next && introPage === "Time off")) {
+            var start = document.querySelector(".intro-start");
+            start.hidden = !next && !start.hidden;
+            document.getElementById("begin-intro").setAttribute("aria-expanded",String(!start.hidden));
+            if (!start.hidden) {
+              start.querySelector("h2").focus();
+              start.scrollIntoView({block:"center"});
+            }
+          } else {
+            touring = true;
+            var tabs = Array.from(document.querySelectorAll("[data-example]"));
+            introPage = next ? tabs[tabs.findIndex(function(t){ return t.dataset.example === introPage; })+1].dataset.example : "Today";
+            document.getElementById("intro-example").innerHTML = examplePanel();
+            document.querySelector(".intro-demo h2").focus();
+            document.querySelector(".intro-demo").scrollIntoView({block:"center"});
+          }
+          return;
+        }
         var example = e.target.closest("[data-example-mode], [data-example]");
         if (example) {
           if (example.dataset.exampleMode) {
